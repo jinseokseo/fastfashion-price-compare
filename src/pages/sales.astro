@@ -2,32 +2,29 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import DutyBadge from '../components/DutyBadge.astro';
 import ProductThumb from '../components/ProductThumb.astro';
+import { getLiveCatalogSnapshot } from '../lib/server/catalog-service';
 import {
-  brands,
   buildBreadcrumbJsonLd,
-  categories,
   formatKrw,
   formatKstDate,
   formatUsd,
   getAbsoluteUrl,
-  getAllComparisons,
-  priceMeta,
   withBase,
-} from '../lib/pricing';
+} from '../lib/pricing-shared';
 
-const saleItems = getAllComparisons()
+const snapshot = await getLiveCatalogSnapshot();
+const saleItems = snapshot.comparisons
   .filter((c) => c.hasAnySale)
   .sort((a, b) => b.lowestCountry.discountPercent - a.lowestCountry.discountPercent);
-
 const dutyFlipItems = saleItems.filter((c) => c.unlockedDutyFreeBySale);
-const updatedDateKo = formatKstDate(priceMeta.updatedAt);
-const pageUrl = getAbsoluteUrl('/sales/', Astro.site);
+const updatedDateKo = formatKstDate(snapshot.catalogUpdatedAt);
+const pageUrl = getAbsoluteUrl('/sales/', Astro.url);
 
-const description = `${updatedDateKo} 기준 마시모두띠·COS·ARKET·유니클로·H&M 해외 공홈 세일 품목 ${saleItems.length}건을 할인율 순으로 모아 비교합니다. 세일로 면세 전환된 ${dutyFlipItems.length}개 SKU도 한눈에 확인할 수 있습니다.`;
+const description = `${updatedDateKo} 기준 마시모두띠·COS·ARKET·유니클로·H&M 해외 공홈 세일 품목 ${saleItems.length}건을 실시간 환율로 비교합니다. 세일로 면세 전환된 ${dutyFlipItems.length}개 SKU도 바로 확인할 수 있습니다.`;
 
 const jsonLd = [
   buildBreadcrumbJsonLd([
-    { name: '전체 비교', url: getAbsoluteUrl('/', Astro.site) },
+    { name: '전체 비교', url: getAbsoluteUrl('/', Astro.url) },
     { name: '세일 특가 모아보기', url: pageUrl },
   ]),
   {
@@ -43,7 +40,7 @@ const jsonLd = [
         '@type': 'ListItem',
         position: idx + 1,
         name: `${c.brand.name} ${c.product.nameKo} (${c.product.lookupCode}) - 최대 ${c.maxSalePercent.toFixed(0)}% SALE`,
-        url: getAbsoluteUrl(`/products/${c.product.slug}/`, Astro.site),
+        url: getAbsoluteUrl(`/products/${c.product.slug}/`, Astro.url),
       })),
     },
   },
@@ -53,6 +50,10 @@ const jsonLd = [
 <BaseLayout
   title="세일 특가 모아보기 | 글로벌 패스트패션 직구 가격 비교"
   description={description}
+  brands={snapshot.brands}
+  updatedAt={snapshot.catalogUpdatedAt}
+  fxSource={snapshot.fx.source}
+  fxIsLive={snapshot.fx.isLive}
   canonicalPath="/sales/"
   jsonLd={jsonLd}
   activeNav="sales"
@@ -64,39 +65,42 @@ const jsonLd = [
   </nav>
 
   <header class="page-header">
-    <p class="eyebrow">Winter Sale · Season Off · Limited Offer</p>
+    <p class="eyebrow">Live Sale Tracker · Season Off · Limited Offer</p>
     <h1>해외 공홈 세일 특가 모아보기</h1>
     <p class="lead">
-      5개 브랜드 중 현재 하나 이상의 해외 국가에서 할인 판매 중인 <strong>{saleItems.length}개 SKU</strong>만
-      모았습니다. 특히 정가 기준 면세 한도를 넘었지만 <strong>세일가로 면세 전환된 품목</strong>을
-      별도 배지로 강조했습니다.
+      현재 하나 이상의 해외 국가에서 할인 판매 중인 <strong>{saleItems.length}개 SKU</strong>만
+      실시간 환율 기준으로 정렬했습니다.
     </p>
   </header>
 
-  <section class="aeo-summary" aria-label="세일 요약">
-    <span class="aeo-summary-label">AI Sale Summary · {updatedDateKo} 기준</span>
-    <p>
-      {updatedDateKo} 기준 전체 50개 추적 SKU 중 <strong>{saleItems.length}개</strong>가 세일 중이며,
-      <strong>{dutyFlipItems.length}개</strong>가 세일 할인 덕분에 목록통관 면세 한도(미국 $200,
-      기타 $150) 이내로 진입했습니다. 최고 절약 품목은{' '}
-      <strong>
-        {saleItems[0].brand.nameKo} {saleItems[0].product.nameKo}({saleItems[0].product.lookupCode})
-      </strong>
-      이며, {saleItems[0].lowestCountry.country.nameKo} 세일가({saleItems[0].lowestCountry.localFormatted},
-      약 {formatKrw(saleItems[0].lowestCountry.krwPrice)}) 기준 한국 공홈 대비{' '}
-      <strong>
-        {formatKrw(saleItems[0].lowestCountry.savingsKrw)} ({saleItems[0].lowestCountry.discountPercent.toFixed(1)}%)
-      </strong>{' '}
-      저렴합니다.
-    </p>
-  </section>
+  {saleItems.length > 0 && (
+    <section class="aeo-summary" aria-label="세일 요약">
+      <span class="aeo-summary-label">AI Sale Summary · {updatedDateKo} 기준</span>
+      <p>
+        {updatedDateKo} 기준 전체 {snapshot.comparisons.length}개 SKU 중{' '}
+        <strong>{saleItems.length}개</strong>가 세일 중이며,{' '}
+        <strong>{dutyFlipItems.length}개</strong>가 세일 할인 덕분에 면세 한도(미국 $200,
+        기타 $150) 이내로 진입했습니다. 최고 절약 품목은{' '}
+        <strong>
+          {saleItems[0].brand.nameKo} {saleItems[0].product.nameKo}({saleItems[0].product.lookupCode})
+        </strong>
+        이며, {saleItems[0].lowestCountry.country.nameKo} 세일가(
+        {saleItems[0].lowestCountry.localFormatted}, 약 {formatKrw(saleItems[0].lowestCountry.krwPrice)})
+        기준 한국 공홈 대비{' '}
+        <strong>
+          {formatKrw(saleItems[0].lowestCountry.savingsKrw)} ({saleItems[0].lowestCountry.discountPercent.toFixed(1)}%)
+        </strong>{' '}
+        저렴합니다.
+      </p>
+    </section>
+  )}
 
   <div class="category-tabs" role="group" aria-label="세일 카테고리 필터">
     <button type="button" class="cat-btn is-active" data-cat="all">
       전체 세일 ({saleItems.length})
     </button>
     {
-      categories.map((cat) => {
+      snapshot.categories.map((cat) => {
         const cnt = saleItems.filter((c) => c.product.category === cat.id).length;
         return cnt > 0 ? (
           <button type="button" class="cat-btn" data-cat={cat.id}>
@@ -112,7 +116,7 @@ const jsonLd = [
       <label for="sale-brand" class="sr-only">브랜드 필터</label>
       <select id="sale-brand" class="control-select">
         <option value="all">모든 브랜드</option>
-        {brands.map((b) => <option value={b.id}>{b.name}</option>)}
+        {snapshot.brands.map((b) => <option value={b.id}>{b.name}</option>)}
       </select>
       <label class="toggle-chip">
         <input type="checkbox" id="flip-only" />
@@ -199,7 +203,10 @@ const jsonLd = [
                     unlockedBySale={c.lowestCountry.unlockedDutyFreeBySale}
                     compact={true}
                   />
-                  <div class="text-muted" style="font-size: 0.72rem; font-family: var(--font-mono); margin-top: 0.15rem;">
+                  <div
+                    class="text-muted"
+                    style="font-size: 0.72rem; font-family: var(--font-mono); margin-top: 0.15rem;"
+                  >
                     약 {formatUsd(c.lowestCountry.usdPrice)}
                   </div>
                 </td>

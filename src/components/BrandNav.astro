@@ -1,11 +1,12 @@
 ---
-import { brands, withBase } from '../lib/pricing';
+import { withBase, type Brand } from '../lib/pricing-shared';
 
 interface Props {
+  brands: Brand[];
   activeBrand?: string;
 }
 
-const { activeBrand = 'all' } = Astro.props;
+const { brands, activeBrand = 'all' } = Astro.props;
 ---
 
 <nav class="brand-nav" aria-label="브랜드별 보기">
@@ -14,7 +15,7 @@ const { activeBrand = 'all' } = Astro.props;
     class="brand-pill"
     aria-current={activeBrand === 'all' ? 'page' : undefined}
   >
-    전체 5개 브랜드
+    전체 {brands.length}개 브랜드
   </a>
   {
     brands.map((brand) => (

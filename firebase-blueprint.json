@@ -1,0 +1,110 @@
+{
+  "entities": {
+    "SavedItem": {
+      "title": "Saved Watchlist Item",
+      "description": "User-saved SKU bookmark and optional target KRW price alert threshold",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "sku": { "type": "string", "maxLength": 64, "pattern": "^[A-Z0-9-]+$" },
+        "lookupCode": { "type": "string", "maxLength": 40 },
+        "slug": { "type": "string", "maxLength": 120 },
+        "brandId": { "type": "string", "maxLength": 40 },
+        "brandName": { "type": "string", "maxLength": 60 },
+        "productNameKo": { "type": "string", "maxLength": 140 },
+        "color": { "type": "string", "maxLength": 60 },
+        "targetKrwPrice": { "type": "number" },
+        "createdAt": { "type": "timestamp" },
+        "updatedAt": { "type": "timestamp" }
+      },
+      "required": ["ownerId", "sku", "lookupCode", "slug", "brandId", "brandName", "productNameKo", "color", "createdAt", "updatedAt"]
+    },
+    "TrackRequest": {
+      "title": "Unlisted SKU Tracking Request",
+      "description": "User submission requesting tracking for an unlisted fast-fashion SKU",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "brandId": { "type": "string", "maxLength": 40 },
+        "skuCode": { "type": "string", "maxLength": 64 },
+        "note": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "timestamp" },
+        "updatedAt": { "type": "timestamp" }
+      },
+      "required": ["ownerId", "brandId", "skuCode", "note", "status", "createdAt", "updatedAt"]
+    },
+    "CatalogProduct": {
+      "title": "Catalog Product (Server-Owned)",
+      "description": "Fast-fashion SKU metadata managed exclusively by the SSR backend",
+      "type": "object",
+      "properties": {
+        "sku": { "type": "string", "maxLength": 64 },
+        "brandId": { "type": "string", "maxLength": 40 },
+        "category": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["sku", "brandId", "category"]
+    },
+    "CatalogPrice": {
+      "title": "Catalog Regional Prices (Server-Owned)",
+      "description": "6-country current and regular prices managed exclusively by the SSR backend",
+      "type": "object",
+      "properties": {
+        "sku": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["sku", "updatedAt"]
+    },
+    "PriceHistory": {
+      "title": "Price Change History (Server-Owned)",
+      "description": "Historical snapshots recorded when regional prices or sales change",
+      "type": "object",
+      "properties": {
+        "sku": { "type": "string", "maxLength": 64 },
+        "countryCode": { "type": "string", "maxLength": 4 },
+        "price": { "type": "number" },
+        "originalPrice": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 4 },
+        "isOnSale": { "type": "boolean" },
+        "recordedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["sku", "countryCode", "price", "currency", "isOnSale", "recordedAt"]
+    },
+    "SystemConfig": {
+      "title": "System Configuration & Cached Live FX (Server-Owned)",
+      "description": "Live exchange rate cache and metadata managed exclusively by the SSR backend",
+      "type": "object",
+      "properties": {
+        "updatedAt": { "type": "string", "maxLength": 40 },
+        "source": { "type": "string", "maxLength": 80 }
+      },
+      "required": ["updatedAt", "source"]
+    }
+  },
+  "firestore": {
+    "/savedItems/{itemId}": {
+      "schema": "SavedItem",
+      "description": "Authenticated user's saved watchlist items"
+    },
+    "/trackRequests/{requestId}": {
+      "schema": "TrackRequest",
+      "description": "Authenticated user's unlisted SKU tracking requests"
+    },
+    "/catalogProducts/{sku}": {
+      "schema": "CatalogProduct",
+      "description": "Server-owned fast-fashion SKU catalog"
+    },
+    "/catalogPrices/{sku}": {
+      "schema": "CatalogPrice",
+      "description": "Server-owned 6-country price & sale maps"
+    },
+    "/priceHistory/{historyId}": {
+      "schema": "PriceHistory",
+      "description": "Server-owned historical price change snapshots"
+    },
+    "/systemConfig/{configId}": {
+      "schema": "SystemConfig",
+      "description": "Server-owned live FX cache & catalog metadata"
+    }
+  }
+}

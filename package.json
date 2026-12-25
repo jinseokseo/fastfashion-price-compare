@@ -1,19 +1,24 @@
 {
   "name": "fastfashion-price-compare",
-  "version": "1.0.0",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
-  "description": "Global fast-fashion direct-purchase price comparison static site (Astro + GitHub Pages + GitHub Actions)",
+  "description": "Global fast-fashion direct-purchase dynamic price comparison web app (Astro SSR + Firestore + Cloud Run)",
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "preview": "astro preview",
+    "start": "node server.js",
+    "preview": "node server.js",
     "check": "astro check",
-    "update:data": "python3 scripts/update_data.py",
     "validate:data": "python3 scripts/update_data.py --validate-only"
   },
   "dependencies": {
-    "@astrojs/sitemap": "^3.7.8",
-    "astro": "^6.4.8"
+    "@astrojs/node": "^10.0.0",
+    "astro": "^6.4.8",
+    "express": "^4.21.2",
+    "firebase-admin": "^14.7.0"
+  },
+  "devDependencies": {
+    "firebase": "^13.5.1"
   }
 }

@@ -1,0 +1,330 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getLiveCatalogSnapshot } from '../lib/server/catalog-service';
+import { formatBrandLabel, withBase } from '../lib/pricing-shared';
+
+const snapshot = await getLiveCatalogSnapshot();
+const skuMap = Object.fromEntries(
+  snapshot.comparisons.map((c) => [
+    c.product.sku,
+    {
+      detailUrl: withBase(`/products/${c.product.slug}/`),
+      lowestCode: c.lowestCountry.country.code,
+      lowestKrw: c.lowestCountry.krwPrice,
+      krPriceKrw: c.krPriceKrw,
+      discountPercent: Number(c.lowestCountry.discountPercent.toFixed(1)),
+      hasAnySale: c.hasAnySale,
+      maxSalePercent: Number(c.maxSalePercent.toFixed(0)),
+    },
+  ])
+);
+---
+
+<BaseLayout
+  title="내 관심 상품 · 추적 요청 | 글로벌 패스트패션 직구 인덱스"
+  description="저장한 관심 SKU의 실시간 원화 환산 최저가·목표가 도달 여부와 미등록 품번 추적 요청 현황을 관리합니다."
+  brands={snapshot.brands}
+  updatedAt={snapshot.catalogUpdatedAt}
+  fxSource={snapshot.fx.source}
+  fxIsLive={snapshot.fx.isLive}
+  canonicalPath="/my/"
+  activeNav="my"
+>
+  <header class="page-header">
+    <p class="eyebrow">Personal Watchlist · Tracking Requests</p>
+    <h1>내 관심 상품 및 추적 요청</h1>
+    <p class="lead">
+      저장한 상품의 현재 최저가와 목표가 도달 여부를 확인하고, 요청한 미등록 품번 상태를 관리합니다.
+    </p>
+  </header>
+
+  <section id="my-signed-out" class="info-panel" style="margin-bottom: 1.5rem;">
+    <h3 style="margin-top: 0;">로그인이 필요합니다</h3>
+    <p>
+      Google 계정으로 로그인하면 관심 상품 찜, 목표가 비교, 미등록 품번 추적 요청을 계정에 안전하게 저장하고
+      언제든지 다시 확인할 수 있습니다.
+    </p>
+    <button type="button" id="my-signin-btn" class="btn-primary">Sign in with Google</button>
+    <p id="my-auth-error" class="text-high" style="margin-top: 0.65rem; font-size: 0.85rem;" hidden></p>
+  </section>
+
+  <div id="my-signed-in" hidden>
+    <section aria-labelledby="saved-heading">
+      <h2 id="saved-heading" style="margin-top: 0;">저장한 관심 상품</h2>
+      <div class="table-wrap">
+        <table class="price-table" style="min-width: 640px;">
+          <thead>
+            <tr>
+              <th scope="col">상품명 / 품번</th>
+              <th scope="col" class="num">현재 최저가</th>
+              <th scope="col" class="num">목표가</th>
+              <th scope="col">알림 상태</th>
+              <th scope="col">관리</th>
+            </tr>
+          </thead>
+          <tbody id="saved-tbody"></tbody>
+        </table>
+        <p id="saved-empty" class="empty-state" hidden>
+          저장한 관심 상품이 없습니다. 상품 상세 페이지에서 관심 저장을 눌러 보세요.
+        </p>
+      </div>
+    </section>
+
+    <section aria-labelledby="req-heading" style="margin-top: 2rem;">
+      <h2 id="req-heading">내 미등록 품번 추적 요청</h2>
+      <div class="table-wrap">
+        <table class="price-table" style="min-width: 580px;">
+          <thead>
+            <tr>
+              <th scope="col">브랜드</th>
+              <th scope="col">품번</th>
+              <th scope="col">메모</th>
+              <th scope="col">상태</th>
+              <th scope="col">관리</th>
+            </tr>
+          </thead>
+          <tbody id="req-tbody"></tbody>
+        </table>
+        <p id="req-empty" class="empty-state" hidden>
+          아직 요청한 미등록 품번이 없습니다. <a href={withBase('/lookup/')}>품번 비교기</a>에서 요청할 수 있습니다.
+        </p>
+      </div>
+    </section>
+
+    <section id="admin-panel" class="info-panel" style="margin-top: 2rem;" hidden>
+      <h2 style="margin-top: 0;">가격·세일 즉시 반영 (관리자 전용)</h2>
+      <p style="margin-top: 0; font-size: 0.875rem; color: var(--ink-secondary);">
+        별도 재배포 없이 선택한 SKU·국가의 현재가(또는 세일가)를 즉시 갱신하고 변동 이력에 기록합니다.
+      </p>
+      <form id="admin-price-form" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.75rem; align-items: end;">
+        <div class="calc-field">
+          <label for="adm-sku">SKU 선택</label>
+          <select id="adm-sku" class="control-select" style="width: 100%;" required>
+            {snapshot.comparisons.map((c) => (
+              <option value={c.product.sku}>
+                {c.brand.name} · {c.product.lookupCode} ({c.product.nameKo})
+              </option>
+            ))}
+          </select>
+        </div>
+        <div class="calc-field">
+          <label for="adm-cc">국가</label>
+          <select id="adm-cc" class="control-select" style="width: 100%;" required>
+            {snapshot.countries.map((c) => <option value={c.code}>{c.nameKo} ({c.code} · {c.currency})</option>)}
+          </select>
+        </div>
+        <div class="calc-field">
+          <label for="adm-price">현재 판매가</label>
+          <input id="adm-price" type="number" step="0.01" min="0.01" required placeholder="예: 129" />
+        </div>
+        <div class="calc-field">
+          <label for="adm-orig">정가 (선택)</label>
+          <input id="adm-orig" type="number" step="0.01" min="0.01" placeholder="세일 전 가격" />
+        </div>
+        <div class="calc-field">
+          <label for="adm-label">세일 라벨 (선택)</label>
+          <input id="adm-label" type="text" maxlength="40" placeholder="Winter Sale" />
+        </div>
+        <button type="submit" class="btn-primary">즉시 업데이트</button>
+      </form>
+      <p id="adm-status" style="margin-top: 0.75rem; font-size: 0.875rem;" hidden></p>
+    </section>
+
+    <section class="info-panel" style="margin-top: 1.5rem;">
+      <h3 style="margin-top: 0;">브랜드별 빠른 이동</h3>
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        {snapshot.brands.map((b) => (
+          <a href={withBase(`/brands/${b.id}/`)} class="official-link">{formatBrandLabel(b)}</a>
+        ))}
+      </div>
+    </section>
+  </div>
+
+  <script is:inline define:vars={{ SKU_MAP: skuMap }}>
+    window.__SKU_MAP__ = SKU_MAP;
+  </script>
+
+  <script>
+    import {
+      getCurrentIdToken,
+      listMySavedItems,
+      listMyTrackRequests,
+      removeMySavedItem,
+      removeMyTrackRequest,
+      shouldFallbackToExternalBrowser,
+      signInWithGoogle,
+      subscribeAuth,
+    } from '../lib/firebase-client';
+
+    const signedOutBox = document.getElementById('my-signed-out');
+    const signedInBox = document.getElementById('my-signed-in');
+    const signInBtn = document.getElementById('my-signin-btn');
+    const authErr = document.getElementById('my-auth-error');
+    const savedTbody = document.getElementById('saved-tbody');
+    const savedEmpty = document.getElementById('saved-empty');
+    const reqTbody = document.getElementById('req-tbody');
+    const reqEmpty = document.getElementById('req-empty');
+    const adminPanel = document.getElementById('admin-panel');
+    const adminForm = document.getElementById('admin-price-form') as HTMLFormElement | null;
+    const admStatus = document.getElementById('adm-status');
+
+    const skuMap = (window as unknown as { __SKU_MAP__: Record<string, { detailUrl: string; lowestCode: string; lowestKrw: number; krPriceKrw: number; discountPercent: number; hasAnySale: boolean; maxSalePercent: number }> }).__SKU_MAP__ || {};
+    const fmtKrw = (n: number) => `₩${Math.round(n).toLocaleString('ko-KR')}`;
+    const esc = (s: unknown) =>
+      String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    signInBtn?.addEventListener('click', async () => {
+      try {
+        await signInWithGoogle();
+      } catch (err) {
+        if (authErr) {
+          authErr.hidden = false;
+          authErr.textContent = shouldFallbackToExternalBrowser(err)
+            ? '팝업 로그인이 차단되었습니다. 상단의 "Open in Browser to Sign In" 링크로 새 창에서 열어 로그인해 주세요.'
+            : '로그인 중 오류가 발생했습니다. 다시 시도해 주세요.';
+        }
+      }
+    });
+
+    async function loadUserData(uid: string) {
+      const [saved, reqs] = await Promise.all([
+        listMySavedItems(uid),
+        listMyTrackRequests(uid),
+      ]);
+
+      if (savedTbody && savedEmpty) {
+        savedEmpty.hidden = saved.length > 0;
+        savedTbody.innerHTML = saved
+          .map((item: Record<string, unknown>) => {
+            const sku = String(item.sku || '');
+            const live = skuMap[sku];
+            const target = typeof item.targetKrwPrice === 'number' ? item.targetKrwPrice : null;
+            const reached = Boolean(target && live && live.lowestKrw <= target);
+            const href = live ? live.detailUrl : `/products/${esc(item.slug)}/`;
+            return `
+              <tr>
+                <th scope="row">
+                  <a href="${href}" class="product-title-link">${esc(item.productNameKo)}</a>
+                  <div class="product-sub">
+                    <span class="brand-label">${esc(item.brandName)}</span>
+                    <span class="sku-code">${esc(item.lookupCode)}</span>
+                    <span>${esc(item.color)}</span>
+                  </div>
+                </th>
+                <td class="num">
+                  ${live ? `<strong>${fmtKrw(live.lowestKrw)}</strong><div class="text-muted" style="font-size:0.74rem;">${live.lowestCode} (${live.discountPercent}% ↓)</div>` : '-'}
+                </td>
+                <td class="num">${target ? fmtKrw(target) : '<span class="text-muted">미설정</span>'}</td>
+                <td>
+                  ${reached ? '<span class="badge badge-save">목표가 도달</span>' : live?.hasAnySale ? `<span class="badge badge-sale">SALE -${live.maxSalePercent}%</span>` : '<span class="badge badge-neutral">추적 중</span>'}
+                </td>
+                <td>
+                  <button type="button" class="official-link del-saved-btn" data-id="${esc(item.id)}" style="cursor:pointer;">삭제</button>
+                </td>
+              </tr>`;
+          })
+          .join('');
+        savedTbody.querySelectorAll('.del-saved-btn').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const id = btn.getAttribute('data-id');
+            if (!id) return;
+            await removeMySavedItem(id);
+            await loadUserData(uid);
+          });
+        });
+      }
+
+      if (reqTbody && reqEmpty) {
+        reqEmpty.hidden = reqs.length > 0;
+        reqTbody.innerHTML = reqs
+          .map((r: Record<string, unknown>) => {
+            const status = String(r.status || 'pending');
+            const badge =
+              status === 'added'
+                ? '<span class="badge badge-save">반영 완료</span>'
+                : status === 'rejected'
+                  ? '<span class="badge badge-high">보류</span>'
+                  : '<span class="badge badge-warn">대기 중</span>';
+            return `
+              <tr>
+                <th scope="row">${esc(r.brandId)}</th>
+                <td><span class="sku-code">${esc(r.skuCode)}</span></td>
+                <td>${esc(r.note || '-')}</td>
+                <td>${badge}</td>
+                <td>
+                  ${status === 'pending' ? `<button type="button" class="official-link del-req-btn" data-id="${esc(r.id)}" style="cursor:pointer;">취소</button>` : '-'}
+                </td>
+              </tr>`;
+          })
+          .join('');
+        reqTbody.querySelectorAll('.del-req-btn').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const id = btn.getAttribute('data-id');
+            if (!id) return;
+            await removeMyTrackRequest(id);
+            await loadUserData(uid);
+          });
+        });
+      }
+    }
+
+    subscribeAuth(async (user) => {
+      if (!user) {
+        if (signedOutBox) signedOutBox.hidden = false;
+        if (signedInBox) signedInBox.hidden = true;
+        if (adminPanel) adminPanel.hidden = true;
+        return;
+      }
+      if (signedOutBox) signedOutBox.hidden = true;
+      if (signedInBox) signedInBox.hidden = false;
+      if (adminPanel) {
+        adminPanel.hidden = !(user.email === 'zz515056@gmail.com' && user.emailVerified);
+      }
+      await loadUserData(user.uid);
+    });
+
+    adminForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!admStatus) return;
+      admStatus.hidden = false;
+      admStatus.textContent = '저장 중...';
+      try {
+        const token = await getCurrentIdToken();
+        const sku = (document.getElementById('adm-sku') as HTMLSelectElement).value;
+        const countryCode = (document.getElementById('adm-cc') as HTMLSelectElement).value;
+        const price = Number((document.getElementById('adm-price') as HTMLInputElement).value);
+        const origRaw = (document.getElementById('adm-orig') as HTMLInputElement).value;
+        const saleLabel = (document.getElementById('adm-label') as HTMLInputElement).value;
+        const res = await fetch('/api/admin/prices/', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            sku,
+            countryCode,
+            price,
+            originalPrice: origRaw ? Number(origRaw) : undefined,
+            saleLabel: saleLabel || null,
+          }),
+        });
+        const data = await res.json();
+        if (res.ok) {
+          admStatus.className = 'text-save';
+          admStatus.textContent = `${sku} (${countryCode}) 가격이 즉시 업데이트되었습니다. 상세 페이지에서 반영 결과를 확인하세요.`;
+        } else {
+          admStatus.className = 'text-high';
+          admStatus.textContent = data.error || '업데이트에 실패했습니다.';
+        }
+      } catch (err) {
+        admStatus.className = 'text-high';
+        admStatus.textContent = err instanceof Error ? err.message : '요청 오류';
+      }
+    });
+  </script>
+</BaseLayout>

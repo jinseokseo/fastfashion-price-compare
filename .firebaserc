@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "valid-source-lvc14",
+    "production": "valid-source-lvc14"
+  }
+}

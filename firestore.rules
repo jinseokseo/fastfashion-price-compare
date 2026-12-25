@@ -1,0 +1,155 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - Collection savedItems (ID: {uid}__{sku}) -> fields:
+//   ownerId: string (required, immutable, == request.auth.uid, size 1..128)
+//   sku: string (required, immutable, ^[A-Z0-9-]+$, size 2..64)
+//   lookupCode: string (required, size 1..40)
+//   slug: string (required, ^[a-z0-9-]+$, size 2..120)
+//   brandId: string (required, in allowed 5 brands)
+//   brandName: string (required, size 1..60)
+//   productNameKo: string (required, size 1..140)
+//   color: string (required, size 1..60)
+//   targetKrwPrice: number (optional, > 0 && <= 100000000)
+//   createdAt: timestamp (required, == request.time on create, immutable)
+//   updatedAt: timestamp (required, == request.time on create/update)
+// - Collection trackRequests (ID: auto) -> fields:
+//   ownerId: string (required, immutable, == request.auth.uid, size 1..128)
+//   brandId: string (required, immutable, in allowed 5 brands)
+//   skuCode: string (required, immutable, non-whitespace, size 1..64)
+//   note: string (required, immutable, size <= 300)
+//   status: string (required, 'pending' on create, admin-mutable)
+//   createdAt: timestamp (required, == request.time on create, immutable)
+//   updatedAt: timestamp (required, == request.time on create/update)
+// - Server-owned collections (Admin SDK only):
+//   catalogProducts, catalogPrices, priceHistory, systemConfig
+//
+// Access Matrix:
+// - savedItems: get -> owner (or own prefix when resource == null); list/delete -> owner;
+//   create -> owner with itemId == uid + '__' + sku + request.time timestamps + isValidSavedItem;
+//   update -> owner + immutable ownerId/sku/createdAt + updatedAt == request.time + isValidSavedItem
+// - trackRequests: get -> (resource != null && owner) or admin; list -> owner or admin;
+//   create -> signed-in owner (status == 'pending', request.time timestamps);
+//   update -> admin only (immutable ownerId/brandId/skuCode/note/createdAt, updatedAt == request.time);
+//   delete -> admin or owner while status == 'pending'
+// - catalogProducts, catalogPrices, priceHistory, systemConfig: denied to browser clients (Admin SDK only)
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated()
+        && request.auth.token.get('email', '') == 'zz515056@gmail.com'
+        && request.auth.token.get('email_verified', false) == true;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidBrandId(brandId) {
+      return brandId is string
+        && brandId in ['massimo-dutti', 'cos', 'arket', 'uniqlo', 'hm'];
+    }
+
+    function isValidSavedItem(data) {
+      return data.keys().hasAll([
+          'ownerId', 'sku', 'lookupCode', 'slug', 'brandId',
+          'brandName', 'productNameKo', 'color', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'sku', 'lookupCode', 'slug', 'brandId',
+          'brandName', 'productNameKo', 'color', 'targetKrwPrice', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 64
+        && data.sku.matches('^[A-Z0-9-]+$')
+        && data.lookupCode is string && data.lookupCode.size() >= 1 && data.lookupCode.size() <= 40
+        && data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 120
+        && data.slug.matches('^[a-z0-9-]+$')
+        && isValidBrandId(data.brandId)
+        && data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 60
+        && data.productNameKo is string && data.productNameKo.size() >= 1 && data.productNameKo.size() <= 140
+        && data.color is string && data.color.size() >= 1 && data.color.size() <= 60
+        && (!('targetKrwPrice' in data) || (data.targetKrwPrice is number && data.targetKrwPrice > 0 && data.targetKrwPrice <= 100000000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTrackRequest(data) {
+      return data.keys().hasAll(['ownerId', 'brandId', 'skuCode', 'note', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'brandId', 'skuCode', 'note', 'status', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && isValidBrandId(data.brandId)
+        && data.skuCode is string && data.skuCode.trim().size() >= 1 && data.skuCode.size() <= 64
+        && data.note is string && data.note.size() <= 300
+        && data.status is string && data.status in ['pending', 'added', 'rejected']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /savedItems/{itemId} {
+      allow get: if isAuthenticated()
+        && (
+          (resource == null
+            && itemId.size() > request.auth.uid.size() + 2
+            && itemId[0:request.auth.uid.size() + 2] == request.auth.uid + '__')
+          || (resource != null && resource.data.ownerId == request.auth.uid)
+        );
+      allow list: if isDocOwner();
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && itemId == request.auth.uid + '__' + request.resource.data.sku
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && isValidSavedItem(request.resource.data);
+      allow update: if isDocOwner()
+        && isValidSavedItem(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'sku', 'createdAt'])
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isDocOwner();
+    }
+
+    match /trackRequests/{requestId} {
+      allow get: if (resource != null && isDocOwner()) || isAdmin();
+      allow list: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && isValidTrackRequest(request.resource.data);
+      allow update: if isAdmin()
+        && isValidTrackRequest(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'brandId', 'skuCode', 'note', 'createdAt'])
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin()
+        || (isDocOwner() && resource.data.get('status', '') == 'pending');
+    }
+
+    // Server-owned collections (read/written exclusively via Admin SDK in SSR/API backend)
+    match /catalogProducts/{sku} {
+      allow read, write: if false;
+    }
+    match /catalogPrices/{sku} {
+      allow read, write: if false;
+    }
+    match /priceHistory/{historyId} {
+      allow read, write: if false;
+    }
+    match /systemConfig/{configId} {
+      allow read, write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

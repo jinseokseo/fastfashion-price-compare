@@ -1,16 +1,19 @@
 ---
 import '../styles/global.css';
 import {
-  brands,
   formatKstDateTime,
   getAbsoluteUrl,
-  priceMeta,
   withBase,
-} from '../lib/pricing';
+  type Brand,
+} from '../lib/pricing-shared';
 
 interface Props {
   title: string;
   description: string;
+  brands: Brand[];
+  updatedAt: string;
+  fxSource?: string;
+  fxIsLive?: boolean;
   canonicalPath?: string;
   jsonLd?: Record<string, unknown> | Array<Record<string, unknown>>;
   activeNav?: string;
@@ -19,13 +22,17 @@ interface Props {
 const {
   title,
   description,
+  brands,
+  updatedAt,
+  fxSource = '실시간 환율',
+  fxIsLive = true,
   canonicalPath = '/',
   jsonLd,
   activeNav = '',
 } = Astro.props;
 
-const canonicalUrl = getAbsoluteUrl(canonicalPath, Astro.site);
-const updatedDisplay = formatKstDateTime(priceMeta.updatedAt);
+const canonicalUrl = getAbsoluteUrl(canonicalPath, Astro.url);
+const updatedDisplay = formatKstDateTime(updatedAt);
 const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
 ---
 
@@ -70,10 +77,7 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
           <span class="brand-mark-sub">KRW Index</span>
         </a>
         <nav class="top-nav" aria-label="주요 메뉴">
-          <a
-            href={withBase('/')}
-            aria-current={activeNav === 'home' ? 'page' : undefined}
-          >
+          <a href={withBase('/')} aria-current={activeNav === 'home' ? 'page' : undefined}>
             전체 비교
           </a>
           <a
@@ -99,12 +103,15 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
               </a>
             ))
           }
-          <a
-            href={withBase('/about/')}
-            aria-current={activeNav === 'about' ? 'page' : undefined}
-          >
+          <a href={withBase('/my/')} aria-current={activeNav === 'my' ? 'page' : undefined}>
+            내 관심
+          </a>
+          <a href={withBase('/about/')} aria-current={activeNav === 'about' ? 'page' : undefined}>
             기준·정책
           </a>
+          <button type="button" id="header-auth-btn" class="official-link" style="margin-left: 0.25rem; cursor: pointer;">
+            Google 로그인
+          </button>
         </nav>
       </div>
     </header>
@@ -112,16 +119,34 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
     <div class="meta-banner">
       <div class="container meta-banner-inner">
         <span>
-          최근 업데이트: <time datetime={priceMeta.updatedAt}>{updatedDisplay} KST</time> ·
-          매일 04:00 KST 자동 갱신
+          환율 기준: <time datetime={updatedAt}>{updatedDisplay} KST</time> ·{' '}
+          {fxIsLive ? '실시간 환율 자동 반영(1시간 캐시)' : `참고 환율 (${fxSource})`}
         </span>
-        {
-          priceMeta.isMockData && (
-            <span class="meta-tag">
-              MVP 샘플 50개 SKU (검증된 공홈 제품 링크 + SKU 검색 연동)
-            </span>
-          )
-        }
+        <span style="display: inline-flex; align-items: center; gap: 0.5rem;">
+          <span id="header-user-badge" class="text-muted" style="font-size: 0.78rem;"></span>
+          <button
+            type="button"
+            id="refresh-fx-btn"
+            class="example-sku-btn"
+            title="최신 환율로 즉시 갱신 (로그인 필요)"
+          >
+            환율 새로고침
+          </button>
+        </span>
+      </div>
+    </div>
+
+    <div id="auth-fallback-banner" class="container" hidden style="margin-top: 0.75rem;">
+      <div class="aeo-summary" style="margin-bottom: 0;">
+        <span class="aeo-summary-label">로그인 안내</span>
+        <p id="auth-fallback-text">
+          현재 화면에서 팝업 로그인이 차단되었을 수 있습니다. 새 창에서 열어 로그인해 주세요.
+        </p>
+        <p style="margin-top: 0.45rem;">
+          <a id="auth-external-link" href="/" target="_blank" rel="noopener noreferrer" class="official-link">
+            Open in Browser to Sign In ↗
+          </a>
+        </p>
       </div>
     </div>
 
@@ -135,7 +160,7 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
       <div class="container footer-inner">
         <div>
           <p style="margin: 0 0 0.35rem; font-weight: 600; color: var(--ink);">
-            글로벌 패스트패션 직구 가격 비교 (Static SSG)
+            글로벌 패스트패션 직구 가격 비교
           </p>
           <p style="margin: 0; max-width: 68ch;">
             저작권 및 핫링킹 리스크 최소화를 위해 브랜드 상품 이미지를 무단 연결·호스팅하지 않고
@@ -147,6 +172,7 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
         <div class="footer-links" aria-label="푸터 링크">
           <a href={withBase('/sales/')}>세일 특가</a>
           <a href={withBase('/lookup/')}>품번 비교기</a>
+          <a href={withBase('/my/')}>내 관심 상품</a>
           <a href={withBase('/about/')}>계산 기준·이미지 정책</a>
           <a href={withBase('/sitemap-index.xml')}>Sitemap</a>
           <a href={withBase('/robots.txt')}>robots.txt</a>
@@ -154,5 +180,80 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
         </div>
       </div>
     </footer>
+
+    <script>
+      import {
+        getCurrentIdToken,
+        isEmbeddedFrame,
+        shouldFallbackToExternalBrowser,
+        signInWithGoogle,
+        signOutUser,
+        subscribeAuth,
+      } from '../lib/firebase-client';
+
+      const authBtn = document.getElementById('header-auth-btn') as HTMLButtonElement | null;
+      const userBadge = document.getElementById('header-user-badge');
+      const refreshBtn = document.getElementById('refresh-fx-btn') as HTMLButtonElement | null;
+      const fallbackBanner = document.getElementById('auth-fallback-banner');
+      const externalLink = document.getElementById('auth-external-link') as HTMLAnchorElement | null;
+
+      if (externalLink) {
+        const u = new URL(window.location.href);
+        if (u.hostname === '127.0.0.1') u.hostname = 'localhost';
+        externalLink.href = u.toString();
+      }
+
+      function showAuthFallback() {
+        if (fallbackBanner) fallbackBanner.hidden = false;
+      }
+
+      let currentUser: unknown = null;
+      subscribeAuth((user) => {
+        currentUser = user;
+        if (authBtn) {
+          authBtn.textContent = user ? '로그아웃' : 'Google 로그인';
+        }
+        if (userBadge) {
+          userBadge.textContent = user ? (user.displayName || user.email || '') : '';
+        }
+        if (user && fallbackBanner) fallbackBanner.hidden = true;
+      });
+
+      authBtn?.addEventListener('click', async () => {
+        try {
+          if (currentUser) {
+            await signOutUser();
+          } else {
+            if (isEmbeddedFrame()) showAuthFallback();
+            await signInWithGoogle();
+          }
+        } catch (err) {
+          if (shouldFallbackToExternalBrowser(err)) showAuthFallback();
+        }
+      });
+
+      refreshBtn?.addEventListener('click', async () => {
+        if (!refreshBtn) return;
+        refreshBtn.disabled = true;
+        refreshBtn.textContent = '갱신 중...';
+        try {
+          const token = await getCurrentIdToken();
+          const res = await fetch('/api/refresh-fx/', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (res.ok) {
+            window.location.reload();
+          } else {
+            alert('환율 갱신에 실패했습니다. 잠시 후 다시 시도해 주세요.');
+          }
+        } catch (err) {
+          if (shouldFallbackToExternalBrowser(err)) showAuthFallback();
+        } finally {
+          refreshBtn.disabled = false;
+          refreshBtn.textContent = '환율 새로고침';
+        }
+      });
+    </script>
   </body>
 </html>

@@ -3,40 +3,29 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import BrandNav from '../../components/BrandNav.astro';
 import DutyBadge from '../../components/DutyBadge.astro';
 import ProductThumb from '../../components/ProductThumb.astro';
+import { getLiveCatalogSnapshot } from '../../lib/server/catalog-service';
 import {
-  brands,
   buildBreadcrumbJsonLd,
-  categories,
   formatBrandLabel,
   formatKrw,
   formatKstDate,
   formatUsd,
   getAbsoluteUrl,
-  getComparisonsByBrand,
-  priceMeta,
   withBase,
-  type Brand,
-} from '../../lib/pricing';
+} from '../../lib/pricing-shared';
 
-export function getStaticPaths() {
-  return brands.map((brand) => ({
-    params: { brand: brand.id },
-    props: { brand },
-  }));
+const snapshot = await getLiveCatalogSnapshot();
+const brandId = Astro.params.brand || '';
+const brand = snapshot.brands.find((b) => b.id === brandId);
+
+if (!brand) {
+  return new Response('Brand not found', { status: 404 });
 }
 
-interface Props {
-  brand: Brand;
-}
-
-const { brand } = Astro.props;
 const brandDisplay = formatBrandLabel(brand);
-const comparisons = getComparisonsByBrand(brand.id).sort((a, b) => {
-  if (a.hasAnySale !== b.hasAnySale) return a.hasAnySale ? -1 : 1;
-  return b.lowestCountry.discountPercent - a.lowestCountry.discountPercent;
-});
+const comparisons = snapshot.comparisons.filter((c) => c.brand.id === brand.id);
 const saleCount = comparisons.filter((c) => c.hasAnySale).length;
-const updatedDateKo = formatKstDate(priceMeta.updatedAt);
+const updatedDateKo = formatKstDate(snapshot.catalogUpdatedAt);
 
 const countryWins = new Map<string, number>();
 for (const c of comparisons) {
@@ -45,16 +34,17 @@ for (const c of comparisons) {
 }
 const topMarket = [...countryWins.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '한국(KR)';
 const avgDiscount =
-  comparisons.reduce((sum, c) => sum + c.lowestCountry.discountPercent, 0) /
-  comparisons.length;
+  comparisons.length > 0
+    ? comparisons.reduce((sum, c) => sum + c.lowestCountry.discountPercent, 0) / comparisons.length
+    : 0;
 
 const canonicalPath = `/brands/${brand.id}/`;
-const pageUrl = getAbsoluteUrl(canonicalPath, Astro.site);
-const description = `${brandDisplay} 7개 카테고리 ${comparisons.length}개 SKU의 국가별 직구 가격·세일(현재 ${saleCount}건 진행)·면세 한도를 비교합니다. 주요 최저가 국가는 ${topMarket}, 평균 최대 할인율은 ${avgDiscount.toFixed(1)}%입니다.`;
+const pageUrl = getAbsoluteUrl(canonicalPath, Astro.url);
+const description = `${brandDisplay} 7개 카테고리 ${comparisons.length}개 SKU의 국가별 직구 가격·세일(현재 ${saleCount}건 진행)·면세 한도를 실시간 환율로 비교합니다.`;
 
 const jsonLd = [
   buildBreadcrumbJsonLd([
-    { name: '전체 비교', url: getAbsoluteUrl('/', Astro.site) },
+    { name: '전체 비교', url: getAbsoluteUrl('/', Astro.url) },
     { name: brandDisplay, url: pageUrl },
   ]),
   {
@@ -70,7 +60,7 @@ const jsonLd = [
         '@type': 'ListItem',
         position: idx + 1,
         name: `${c.brand.name} ${c.product.nameKo} (${c.product.lookupCode})`,
-        url: getAbsoluteUrl(`/products/${c.product.slug}/`, Astro.site),
+        url: getAbsoluteUrl(`/products/${c.product.slug}/`, Astro.url),
       })),
     },
   },
@@ -78,8 +68,12 @@ const jsonLd = [
 ---
 
 <BaseLayout
-  title={`${brandDisplay} 직구 가격 비교 (${comparisons.length}개 SKU) | 글로벌 패스트패션 인덱스`}
+  title={`${brandDisplay} 직구 가격 비교 | 글로벌 패스트패션 인덱스`}
   description={description}
+  brands={snapshot.brands}
+  updatedAt={snapshot.catalogUpdatedAt}
+  fxSource={snapshot.fx.source}
+  fxIsLive={snapshot.fx.isLive}
   canonicalPath={canonicalPath}
   jsonLd={jsonLd}
   activeNav={brand.id}
@@ -108,18 +102,18 @@ const jsonLd = [
       <a href={withBase(`/lookup/?brand=${brand.id}`)} style="font-weight: 600;">
         {brand.name} 품번 비교기
       </a>
-      에서 6개국 검색 링크를 생성하세요.
+      에서 6개국 검색 링크와 추적 요청을 바로 이용할 수 있습니다.
     </p>
   </section>
 
-  <BrandNav activeBrand={brand.id} />
+  <BrandNav brands={snapshot.brands} activeBrand={brand.id} />
 
   <div class="category-tabs" role="group" aria-label="브랜드 카테고리 필터">
     <button type="button" class="cat-btn is-active" data-cat="all">
       전체 ({comparisons.length})
     </button>
     {
-      categories.map((cat) => {
+      snapshot.categories.map((cat) => {
         const cnt = comparisons.filter((c) => c.product.category === cat.id).length;
         return cnt > 0 ? (
           <button type="button" class="cat-btn" data-cat={cat.id}>
@@ -165,18 +159,13 @@ const jsonLd = [
                     size="sm"
                   />
                   <div>
-                    <a
-                      href={withBase(`/products/${c.product.slug}/`)}
-                      class="product-title-link"
-                    >
+                    <a href={withBase(`/products/${c.product.slug}/`)} class="product-title-link">
                       {c.product.nameKo}
                     </a>
                     <div class="product-sub">
                       <span class="sku-code">{c.product.lookupCode}</span>
                       {c.hasAnySale && (
-                        <span class="badge badge-sale">
-                          SALE -{c.maxSalePercent.toFixed(0)}%
-                        </span>
+                        <span class="badge badge-sale">SALE -{c.maxSalePercent.toFixed(0)}%</span>
                       )}
                     </div>
                   </div>
@@ -195,9 +184,7 @@ const jsonLd = [
                 </div>
               </td>
               <td class="num">
-                {c.krIsOnSale && (
-                  <span class="price-orig">{formatKrw(c.krOriginalPriceKrw)}</span>
-                )}
+                {c.krIsOnSale && <span class="price-orig">{formatKrw(c.krOriginalPriceKrw)}</span>}
                 <span>{formatKrw(c.krPriceKrw)}</span>
               </td>
               <td>

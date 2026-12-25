@@ -1,71 +1,15 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { getLiveCatalogSnapshot } from '../lib/server/catalog-service';
 import {
-  brands,
   buildBreadcrumbJsonLd,
-  countries,
-  exchangeRates,
   formatBrandLabel,
   getAbsoluteUrl,
-  getAllComparisons,
   withBase,
-} from '../lib/pricing';
+} from '../lib/pricing-shared';
 
-const comparisons = getAllComparisons();
-const pageUrl = getAbsoluteUrl('/lookup/', Astro.site);
-
-// Compact client-side index payload (static JSON embedded at build time)
-const indexPayload = comparisons.map((c) => ({
-  sku: c.product.sku,
-  lookupCode: c.product.lookupCode,
-  slug: c.product.slug,
-  detailUrl: withBase(`/products/${c.product.slug}/`),
-  brandId: c.brand.id,
-  brandName: c.brand.name,
-  brandNameKo: c.brand.nameKo,
-  name: c.product.name,
-  nameKo: c.product.nameKo,
-  categoryKo: c.product.categoryKo,
-  color: c.product.color,
-  colorHex: c.product.colorHex,
-  krPriceKrw: c.krPriceKrw,
-  hasAnySale: c.hasAnySale,
-  lowestCode: c.lowestCountry.country.code,
-  lowestNameKo: c.lowestCountry.country.nameKo,
-  lowestLocal: c.lowestCountry.localFormatted,
-  lowestKrw: c.lowestCountry.krwPrice,
-  savingsKrw: c.lowestCountry.savingsKrw,
-  discountPercent: Number(c.lowestCountry.discountPercent.toFixed(1)),
-  countryPrices: c.countryPrices.map((cp) => ({
-    code: cp.country.code,
-    nameKo: cp.country.nameKo,
-    currency: cp.currency,
-    localFormatted: cp.localFormatted,
-    originalLocalFormatted: cp.originalLocalFormatted,
-    isOnSale: cp.isOnSale,
-    saleLabel: cp.saleLabel,
-    salePercent: Number(cp.salePercent.toFixed(0)),
-    krwPrice: cp.krwPrice,
-    usdPrice: Number(cp.usdPrice.toFixed(2)),
-    diffVsKrKrw: cp.diffVsKrKrw,
-    discountPercent: Number(cp.discountPercent.toFixed(1)),
-    dutyStatus: cp.dutyStatus,
-    unlockedDutyFreeBySale: cp.unlockedDutyFreeBySale,
-    dutyThresholdUsd: cp.dutyThresholdUsd,
-    url: cp.url,
-    urlType: cp.urlType,
-    isLowest: cp.isLowest,
-  })),
-}));
-
-const brandsPayload = brands.map((b) => ({
-  id: b.id,
-  name: b.name,
-  nameKo: b.nameKo,
-  skuExample: b.skuExample,
-  searchUrlTemplates: b.searchUrlTemplates,
-  siteDomains: b.siteDomains,
-}));
+const snapshot = await getLiveCatalogSnapshot();
+const pageUrl = getAbsoluteUrl('/lookup/', Astro.url);
 
 const examples = [
   { brand: 'cos', sku: '1337707001', label: 'COS 1337707001 (캐시미어)' },
@@ -76,11 +20,11 @@ const examples = [
 ];
 
 const description =
-  '브랜드와 품번(SKU)을 입력하면 50개 등록 상품의 6개국 가격·세일·면세 한도를 즉시 비교하고, 미등록 품번은 6개국 공식 스토어 검색 링크 및 환율 자동 계산기로 바로 비교할 수 있습니다.';
+  '브랜드와 품번(SKU)을 입력하면 실시간 API로 6개국 가격·세일·면세 한도를 조회하고, 미등록 품번은 6개국 공홈 검색 링크·추적 요청 저장·환율 자동 계산기를 바로 이용할 수 있습니다.';
 
 const jsonLd = [
   buildBreadcrumbJsonLd([
-    { name: '전체 비교', url: getAbsoluteUrl('/', Astro.site) },
+    { name: '전체 비교', url: getAbsoluteUrl('/', Astro.url) },
     { name: '품번 비교기', url: pageUrl },
   ]),
 ];
@@ -89,6 +33,10 @@ const jsonLd = [
 <BaseLayout
   title="품번 입력 가격 비교기 | 글로벌 패스트패션 직구 인덱스"
   description={description}
+  brands={snapshot.brands}
+  updatedAt={snapshot.catalogUpdatedAt}
+  fxSource={snapshot.fx.source}
+  fxIsLive={snapshot.fx.isLive}
   canonicalPath="/lookup/"
   jsonLd={jsonLd}
   activeNav="lookup"
@@ -100,12 +48,12 @@ const jsonLd = [
   </nav>
 
   <header class="page-header">
-    <p class="eyebrow">Instant SKU Lookup · Custom FX Calculator</p>
+    <p class="eyebrow">Live SKU Lookup API · Tracking Request · FX Calculator</p>
     <h1>품번 입력 가격 비교기</h1>
     <p class="lead">
-      제품 품번(SKU/모델번호)을 입력하면 인덱스 내 50개 상품은 <strong>6개국 가격표가 즉시 출력</strong>되며,
-      아직 등록되지 않은 품번도 <strong>6개국 공홈·구글 검색 링크 + 직접 입력 환율·면세 계산기</strong>로
-      바로 비교할 수 있습니다.
+      제품 품번(SKU/모델번호)을 입력하면 실시간 조회로 6개국 가격표를 즉시 표시하고,
+      아직 등록되지 않은 품번은 <strong>앱 안에서 바로 추적 요청을 저장</strong>하거나
+      <strong>6개국 공홈 검색 링크 + 실시간 환율 계산기</strong>로 비교할 수 있습니다.
     </p>
   </header>
 
@@ -117,7 +65,7 @@ const jsonLd = [
         </label>
         <select id="lookup-brand" class="control-select" style="width: 100%;">
           <option value="">자동 인식 (전체)</option>
-          {brands.map((b) => <option value={b.id}>{formatBrandLabel(b)}</option>)}
+          {snapshot.brands.map((b) => <option value={b.id}>{formatBrandLabel(b)}</option>)}
         </select>
       </div>
       <div style="flex: 1; min-width: 240px;">
@@ -129,23 +77,18 @@ const jsonLd = [
           type="text"
           class="control-input"
           style="width: 100%;"
-          placeholder="예: 6405/555, 1337707001, 470065, COS-1166586001"
+          placeholder="예: 6405/555, 1337707001, 470065"
           required
         />
       </div>
-      <button type="submit" class="btn-primary">조회 · 비교하기</button>
+      <button type="submit" class="btn-primary">실시간 조회 · 비교</button>
     </form>
 
     <div style="display: flex; gap: 0.45rem; flex-wrap: wrap; margin-top: 0.85rem; align-items: center;">
       <span class="text-muted" style="font-size: 0.78rem;">예시 품번:</span>
       {
         examples.map((ex) => (
-          <button
-            type="button"
-            class="example-sku-btn"
-            data-brand={ex.brand}
-            data-sku={ex.sku}
-          >
+          <button type="button" class="example-sku-btn" data-brand={ex.brand} data-sku={ex.sku}>
             {ex.label}
           </button>
         ))
@@ -153,25 +96,20 @@ const jsonLd = [
     </div>
   </section>
 
-  <!-- Result container -->
   <section id="lookup-result" style="margin-top: 1.5rem;" aria-live="polite"></section>
 
-  <!-- Manual price calculator for unlisted SKUs -->
   <section class="info-panel" style="margin-top: 2rem;" aria-labelledby="calc-heading">
-    <h2 id="calc-heading" style="margin-top: 0;">직접 가격 입력 환율·면세 계산기 (미등록 품번용)</h2>
+    <h2 id="calc-heading" style="margin-top: 0;">직접 가격 입력 환율·면세 계산기</h2>
     <p style="margin-top: 0; font-size: 0.88rem; color: var(--ink-secondary);">
-      위 검색 링크로 각 국가 공홈에서 확인한 현재 판매가(또는 세일가)를 입력하면
-      <strong>원화 환산가, 한국 대비 절약률, 면세 한도(미국 $200 / 기타 $150)</strong>를 실시간 계산합니다.
-      (기준 환율: USD ₩{exchangeRates.ratesToKrw.USD}, JPY ₩{exchangeRates.ratesToKrw.JPY},
-      GBP ₩{exchangeRates.ratesToKrw.GBP}, EUR ₩{exchangeRates.ratesToKrw.EUR})
+      각 국가 공홈에서 확인한 판매가를 입력하면 최신 환율(USD ₩{snapshot.fx.ratesToKrw.USD},
+      JPY ₩{snapshot.fx.ratesToKrw.JPY}, GBP ₩{snapshot.fx.ratesToKrw.GBP}, EUR ₩{snapshot.fx.ratesToKrw.EUR})
+      기준으로 원화 환산가와 면세 한도(미국 $200 / 기타 $150)를 즉시 계산합니다.
     </p>
     <div class="calc-grid">
       {
-        countries.map((c) => (
+        snapshot.countries.map((c) => (
           <div class="calc-field">
-            <label for={`calc-${c.code}`}>
-              {c.nameKo} ({c.code} · {c.currency})
-            </label>
+            <label for={`calc-${c.code}`}>{c.nameKo} ({c.code} · {c.currency})</label>
             <input
               id={`calc-${c.code}`}
               type="number"
@@ -191,28 +129,42 @@ const jsonLd = [
   <script
     is:inline
     define:vars={{
-      INDEX_DATA: indexPayload,
-      BRANDS_DATA: brandsPayload,
-      FX_RATES: exchangeRates.ratesToKrw,
-      COUNTRIES_META: countries,
+      FX_RATES: snapshot.fx.ratesToKrw,
+      COUNTRIES_META: snapshot.countries,
     }}
   >
-    const normalize = (s) => (s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    const fmtKrw = (n) => `₩${Math.round(n).toLocaleString('ko-KR')}`;
-    const fmtUsd = (n) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    const escapeHtml = (str) =>
-      String(str)
+    window.__FX_RATES__ = FX_RATES;
+    window.__COUNTRIES_META__ = COUNTRIES_META;
+  </script>
+
+  <script>
+    import {
+      ensureSignedInAndCreateTrackRequest,
+      shouldFallbackToExternalBrowser,
+    } from '../lib/firebase-client';
+
+    const win = window as unknown as {
+      __FX_RATES__: Record<string, number>;
+      __COUNTRIES_META__: Array<{ code: string; nameKo: string; currency: string }>;
+    };
+    const fxRates = win.__FX_RATES__;
+    const countriesMeta = win.__COUNTRIES_META__;
+
+    const fmtKrw = (n: number) => `₩${Math.round(n).toLocaleString('ko-KR')}`;
+    const fmtUsd = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const esc = (str: unknown) =>
+      String(str ?? '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
 
     const form = document.getElementById('lookup-form');
-    const brandInput = document.getElementById('lookup-brand');
-    const skuInput = document.getElementById('lookup-sku');
+    const brandInput = document.getElementById('lookup-brand') as HTMLSelectElement | null;
+    const skuInput = document.getElementById('lookup-sku') as HTMLInputElement | null;
     const resultEl = document.getElementById('lookup-result');
 
-    function dutyBadgeHtml(status, threshold, flipped) {
+    function dutyBadgeHtml(status: string, threshold: number | null, flipped: boolean) {
       if (status === 'baseline') return '<span class="badge badge-neutral">국내 구매 기준</span>';
       if (status === 'duty_free') {
         return flipped
@@ -222,143 +174,157 @@ const jsonLd = [
       return `<span class="badge badge-warn">한도 초과 ($${threshold})</span>`;
     }
 
-    function renderMatched(item) {
-      const rows = [...item.countryPrices]
-        .sort((a, b) => a.krwPrice - b.krwPrice)
-        .map(
-          (cp) => `
-          <tr class="${cp.isLowest ? 'is-lowest' : ''}">
-            <th scope="row">${escapeHtml(cp.nameKo)} (${cp.code})${cp.isLowest ? ' <span class="badge badge-save">최저가</span>' : ''}</th>
-            <td class="num">
-              ${cp.isOnSale ? `<span class="price-orig">${escapeHtml(cp.originalLocalFormatted)}</span>` : ''}
-              ${escapeHtml(cp.localFormatted)}
-              ${cp.isOnSale ? `<span class="badge badge-sale">-${cp.salePercent}%</span>` : ''}
-            </td>
-            <td class="num"><strong>${fmtKrw(cp.krwPrice)}</strong></td>
-            <td class="num text-muted">${fmtUsd(cp.usdPrice)}</td>
-            <td class="num ${cp.diffVsKrKrw < 0 ? 'text-save' : cp.diffVsKrKrw > 0 ? 'text-high' : 'text-muted'}">
-              ${cp.diffVsKrKrw === 0 ? '기준가' : `${cp.diffVsKrKrw < 0 ? '-' : '+'}${fmtKrw(Math.abs(cp.diffVsKrKrw))}`}
-            </td>
-            <td>${dutyBadgeHtml(cp.dutyStatus, cp.dutyThresholdUsd, cp.unlockedDutyFreeBySale)}</td>
-            <td><a href="${escapeHtml(cp.url)}" target="_blank" rel="noopener noreferrer nofollow" class="official-link">${cp.urlType === 'product' ? '제품 ↗' : '검색 ↗'}</a></td>
-          </tr>`
-        )
-        .join('');
-
-      resultEl.innerHTML = `
-        <div class="aeo-summary">
-          <span class="aeo-summary-label">등록 품번 일치 · 즉시 비교 완료</span>
-          <p>
-            <strong>${escapeHtml(item.brandNameKo)} ${escapeHtml(item.nameKo)}</strong>
-            (품번: <code>${escapeHtml(item.lookupCode)}</code>, 컬러: ${escapeHtml(item.color)}, ${escapeHtml(item.categoryKo)}) —
-            최저가 국가는 <strong>${escapeHtml(item.lowestNameKo)}(${item.lowestCode})</strong> ${escapeHtml(item.lowestLocal)}
-            (약 ${fmtKrw(item.lowestKrw)})로 한국 공홈(${fmtKrw(item.krPriceKrw)}) 대비
-            <strong>${fmtKrw(item.savingsKrw)} (${item.discountPercent}%) 저렴</strong>합니다.
-            <a href="${escapeHtml(item.detailUrl)}" style="margin-left: 0.4rem; font-weight: 600;">상세 페이지 보기 →</a>
-          </p>
-        </div>
-        <div class="table-wrap">
-          <table class="price-table">
-            <thead>
-              <tr>
-                <th scope="col">국가</th>
-                <th scope="col" class="num">현지 가격</th>
-                <th scope="col" class="num">KRW 환산</th>
-                <th scope="col" class="num">USD 환산</th>
-                <th scope="col" class="num">한국 대비 차액</th>
-                <th scope="col">면세 한도</th>
-                <th scope="col">공홈 이동</th>
-              </tr>
-            </thead>
-            <tbody>${rows}</tbody>
-          </table>
-        </div>`;
-    }
-
-    function renderUnlisted(rawQuery, brandId) {
-      const q = rawQuery.trim();
-      const enc = encodeURIComponent(q);
-      const selectedBrands = brandId
-        ? BRANDS_DATA.filter((b) => b.id === brandId)
-        : BRANDS_DATA;
-
-      const cards = selectedBrands
-        .map((b) => {
-          const storeLinks = COUNTRIES_META.map((c) => {
-            const directSearch = b.searchUrlTemplates[c.code].replace('{query}', enc);
-            const googleQuery = encodeURIComponent(`site:${b.siteDomains[c.code]} "${q}"`);
-            const googleUrl = `https://www.google.com/search?q=${googleQuery}`;
-            return `
-              <tr>
-                <th scope="row">${escapeHtml(c.nameKo)} (${c.code})</th>
-                <td><a href="${escapeHtml(directSearch)}" target="_blank" rel="noopener noreferrer nofollow" class="official-link">${escapeHtml(b.name)} ${c.code} 공홈 검색 ↗</a></td>
-                <td><a href="${escapeHtml(googleUrl)}" target="_blank" rel="noopener noreferrer nofollow" class="official-link">구글 정밀 검색 ↗</a></td>
-              </tr>`;
-          }).join('');
-
-          const issueTitle = encodeURIComponent(`[SKU 추적 요청] ${b.name} ${q}`);
-          const issueBody = encodeURIComponent(
-            `브랜드: ${b.name} (${b.id})\n품번: ${q}\n\n일일 데이터 업데이트 대상에 추가 요청합니다.`
-          );
-          const issueUrl = `https://github.com/jinseokseo/fastfashion-price-compare/issues/new?title=${issueTitle}&body=${issueBody}`;
-
-          return `
-            <div class="info-panel" style="margin-top: 1rem;">
-              <div style="display: flex; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; align-items: center;">
-                <h3 style="margin: 0;">${escapeHtml(b.nameKo)} (${escapeHtml(b.name)}) · 품번 <code>${escapeHtml(q)}</code></h3>
-                <a href="${escapeHtml(issueUrl)}" target="_blank" rel="noopener noreferrer" class="official-link">GitHub 추적 요청 ↗</a>
-              </div>
-              <div class="table-wrap" style="margin-top: 0.75rem;">
-                <table class="price-table" style="min-width: 500px;">
-                  <thead>
-                    <tr>
-                      <th scope="col">국가</th>
-                      <th scope="col">공식 스토어 품번 검색</th>
-                      <th scope="col">구글 site: 검색 (정확한 제품 URL 찾기)</th>
-                    </tr>
-                  </thead>
-                  <tbody>${storeLinks}</tbody>
-                </table>
-              </div>
-            </div>`;
-        })
-        .join('');
-
-      resultEl.innerHTML = `
-        <div class="aeo-summary">
-          <span class="aeo-summary-label">미등록 품번 안내 · 정적 사이트 한계 우회</span>
-          <p>
-            현재 인덱스(50개 SKU)에 <code>${escapeHtml(q)}</code> 품번이 아직 등록되지 않았습니다.
-            GitHub Pages 정적 사이트 특성상 타 브랜드 서버를 실시간 크롤링할 수 없어,
-            아래 <strong>6개국 공홈 검색 링크 및 구글 site: 제품 검색 링크</strong>를 즉시 생성했습니다.
-            각 국가 가격을 확인한 뒤 하단 계산기에 입력하면 원화 환산과 면세 한도를 바로 비교할 수 있습니다.
-          </p>
-        </div>
-        ${cards}`;
-    }
-
-    function runLookup() {
+    async function runLookup() {
       const q = (skuInput?.value || '').trim();
-      if (!q) return;
+      if (!q || !resultEl) return;
       const bId = brandInput?.value || '';
-      const normQ = normalize(q);
 
-      const url = new URL(window.location.href);
-      url.searchParams.set('sku', q);
-      if (bId) url.searchParams.set('brand', bId);
-      else url.searchParams.delete('brand');
-      window.history.replaceState({}, '', url.toString());
+      const pageUrl = new URL(window.location.href);
+      pageUrl.searchParams.set('sku', q);
+      if (bId) pageUrl.searchParams.set('brand', bId);
+      else pageUrl.searchParams.delete('brand');
+      window.history.replaceState({}, '', pageUrl.toString());
 
-      const hit = INDEX_DATA.find((item) => {
-        if (bId && item.brandId !== bId) return false;
-        const fields = [item.sku, item.lookupCode, item.name, item.nameKo];
-        return fields.some(
-          (f) => normalize(f) === normQ || (normQ.length >= 3 && normalize(f).includes(normQ))
+      resultEl.innerHTML = '<p class="text-muted">실시간 조회 중...</p>';
+
+      try {
+        const res = await fetch(
+          `/api/lookup/?sku=${encodeURIComponent(q)}${bId ? `&brand=${encodeURIComponent(bId)}` : ''}`
         );
-      });
+        const data = await res.json();
 
-      if (hit) renderMatched(hit);
-      else renderUnlisted(q, bId);
+        if (data.found) {
+          const item = data.product;
+          const rows = [...item.countryPrices]
+            .sort((a: { krwPrice: number }, b: { krwPrice: number }) => a.krwPrice - b.krwPrice)
+            .map(
+              (cp: Record<string, unknown>) => `
+              <tr class="${cp.isLowest ? 'is-lowest' : ''}">
+                <th scope="row">${esc(cp.nameKo)} (${esc(cp.code)})${cp.isLowest ? ' <span class="badge badge-save">최저가</span>' : ''}</th>
+                <td class="num">
+                  ${cp.isOnSale ? `<span class="price-orig">${esc(cp.originalLocalFormatted)}</span>` : ''}
+                  ${esc(cp.localFormatted)}
+                  ${cp.isOnSale ? `<span class="badge badge-sale">-${esc(cp.salePercent)}%</span>` : ''}
+                </td>
+                <td class="num"><strong>${fmtKrw(Number(cp.krwPrice))}</strong></td>
+                <td class="num text-muted">${fmtUsd(Number(cp.usdPrice))}</td>
+                <td class="num ${Number(cp.diffVsKrKrw) < 0 ? 'text-save' : Number(cp.diffVsKrKrw) > 0 ? 'text-high' : 'text-muted'}">
+                  ${Number(cp.diffVsKrKrw) === 0 ? '기준가' : `${Number(cp.diffVsKrKrw) < 0 ? '-' : '+'}${fmtKrw(Math.abs(Number(cp.diffVsKrKrw)))}`}
+                </td>
+                <td>${dutyBadgeHtml(String(cp.dutyStatus), cp.dutyThresholdUsd as number | null, Boolean(cp.unlockedDutyFreeBySale))}</td>
+                <td><a href="${esc(cp.url)}" target="_blank" rel="noopener noreferrer nofollow" class="official-link">${cp.urlType === 'product' ? '제품 ↗' : '검색 ↗'}</a></td>
+              </tr>`
+            )
+            .join('');
+
+          resultEl.innerHTML = `
+            <div class="aeo-summary">
+              <span class="aeo-summary-label">등록 품번 일치 · 실시간 조회 완료</span>
+              <p>
+                <strong>${esc(item.brandNameKo)} ${esc(item.nameKo)}</strong>
+                (품번: <code>${esc(item.lookupCode)}</code>, 컬러: ${esc(item.color)}) —
+                최저가 <strong>${esc(item.lowestNameKo)}(${esc(item.lowestCode)})</strong> ${esc(item.lowestLocal)}
+                (약 ${fmtKrw(item.lowestKrw)})로 한국 공홈(${fmtKrw(item.krPriceKrw)}) 대비
+                <strong>${fmtKrw(item.savingsKrw)} (${item.discountPercent}%) 저렴</strong>합니다.
+                <a href="${esc(item.detailUrl)}" style="margin-left: 0.4rem; font-weight: 600;">상세 · 변동 이력 보기 →</a>
+              </p>
+            </div>
+            <div class="table-wrap">
+              <table class="price-table">
+                <thead>
+                  <tr>
+                    <th scope="col">국가</th>
+                    <th scope="col" class="num">현지 가격</th>
+                    <th scope="col" class="num">KRW 환산</th>
+                    <th scope="col" class="num">USD 환산</th>
+                    <th scope="col" class="num">한국 대비 차액</th>
+                    <th scope="col">면세 한도</th>
+                    <th scope="col">공홈 이동</th>
+                  </tr>
+                </thead>
+                <tbody>${rows}</tbody>
+              </table>
+            </div>`;
+        } else {
+          const cards = (data.searchLinks || [])
+            .map((b: { brandId: string; brandName: string; brandNameKo: string; links: Array<{ code: string; nameKo: string; storeSearchUrl: string; googleSearchUrl: string }> }) => {
+              const storeRows = b.links
+                .map(
+                  (l) => `
+                  <tr>
+                    <th scope="row">${esc(l.nameKo)} (${esc(l.code)})</th>
+                    <td><a href="${esc(l.storeSearchUrl)}" target="_blank" rel="noopener noreferrer nofollow" class="official-link">${esc(b.brandName)} ${esc(l.code)} 검색 ↗</a></td>
+                    <td><a href="${esc(l.googleSearchUrl)}" target="_blank" rel="noopener noreferrer nofollow" class="official-link">구글 정밀 검색 ↗</a></td>
+                  </tr>`
+                )
+                .join('');
+              return `
+                <div class="info-panel" style="margin-top: 1rem;">
+                  <div style="display: flex; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; align-items: center;">
+                    <h3 style="margin: 0;">${esc(b.brandNameKo)} (${esc(b.brandName)}) · 품번 <code>${esc(q)}</code></h3>
+                    <button type="button" class="btn-primary req-track-btn" data-brand="${esc(b.brandId)}" data-sku="${esc(q)}">추적 요청 저장</button>
+                  </div>
+                  <p class="req-status" style="font-size: 0.84rem; margin: 0.45rem 0 0;" hidden></p>
+                  <div class="table-wrap" style="margin-top: 0.75rem;">
+                    <table class="price-table" style="min-width: 500px;">
+                      <thead>
+                        <tr>
+                          <th scope="col">국가</th>
+                          <th scope="col">공식 스토어 품번 검색</th>
+                          <th scope="col">구글 site: 검색</th>
+                        </tr>
+                      </thead>
+                      <tbody>${storeRows}</tbody>
+                    </table>
+                  </div>
+                </div>`;
+            })
+            .join('');
+
+          resultEl.innerHTML = `
+            <div class="aeo-summary">
+              <span class="aeo-summary-label">미등록 품번 안내</span>
+              <p>
+                현재 등록 목록에 <code>${esc(q)}</code> 품번이 없습니다.
+                아래 <strong>추적 요청 저장</strong> 버튼(Google 로그인 필요)을 누르면 내 요청 목록에 저장되며,
+                6개국 검색 링크로 확인한 현지 가격을 하단 계산기에 입력해 바로 비교할 수 있습니다.
+              </p>
+            </div>
+            ${cards}`;
+
+          resultEl.querySelectorAll('.req-track-btn').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              const target = btn as HTMLButtonElement;
+              const statusEl = target.closest('.info-panel')?.querySelector('.req-status') as HTMLElement | null;
+              target.disabled = true;
+              try {
+                await ensureSignedInAndCreateTrackRequest({
+                  brandId: target.dataset.brand || '',
+                  skuCode: target.dataset.sku || q,
+                  note: '품번 비교기에서 추적 요청',
+                });
+                if (statusEl) {
+                  statusEl.hidden = false;
+                  statusEl.className = 'req-status text-save';
+                  statusEl.innerHTML = '추적 요청이 저장되었습니다. <a href="/my/">내 관심 · 요청 현황 보기 →</a>';
+                }
+              } catch (err) {
+                if (statusEl) {
+                  statusEl.hidden = false;
+                  statusEl.className = 'req-status text-high';
+                  statusEl.textContent = shouldFallbackToExternalBrowser(err)
+                    ? '새 브라우저 창에서 로그인 후 다시 시도해 주세요.'
+                    : '추적 요청 저장에 실패했습니다.';
+                }
+              } finally {
+                target.disabled = false;
+              }
+            });
+          });
+        }
+      } catch {
+        resultEl.innerHTML = '<p class="text-high">조회 요청 중 오류가 발생했습니다.</p>';
+      }
     }
 
     form?.addEventListener('submit', (e) => {
@@ -374,32 +340,33 @@ const jsonLd = [
       });
     });
 
-    // Restore from query params
     const params = new URLSearchParams(window.location.search);
-    if (params.get('brand') && brandInput) brandInput.value = params.get('brand');
+    if (params.get('brand') && brandInput) brandInput.value = params.get('brand') || '';
     if (params.get('sku') && skuInput) {
-      skuInput.value = params.get('sku');
+      skuInput.value = params.get('sku') || '';
       runLookup();
     }
 
-    // Custom FX Calculator
-    const calcInputs = Array.from(document.querySelectorAll('#calc-KR, #calc-US, #calc-JP, #calc-GB, #calc-DE, #calc-ES'));
+    // Custom FX calculator
+    const calcInputs = Array.from(
+      document.querySelectorAll<HTMLInputElement>('#calc-KR, #calc-US, #calc-JP, #calc-GB, #calc-DE, #calc-ES')
+    );
     const calcOutput = document.getElementById('calc-output');
 
     function updateCalc() {
-      const entries = [];
+      if (!calcOutput) return;
+      const entries: Array<{ code: string; nameKo: string; cur: string; val: number; krw: number; usd: number; limit: number | null; status: string }> = [];
       for (const el of calcInputs) {
         const val = parseFloat(el.value);
         if (!Number.isFinite(val) || val <= 0) continue;
-        const code = el.dataset.country;
-        const cur = el.dataset.currency;
-        const rate = FX_RATES[cur];
-        const krw = Math.round(val * rate);
-        const usd = krw / FX_RATES.USD;
+        const code = el.dataset.country || '';
+        const cur = el.dataset.currency || 'KRW';
+        const krw = Math.round(val * fxRates[cur]);
+        const usd = krw / fxRates.USD;
         const limit = code === 'KR' ? null : code === 'US' ? 200 : 150;
         const status = limit === null ? 'baseline' : usd <= limit ? 'duty_free' : 'duty_exceeded';
-        const meta = COUNTRIES_META.find((c) => c.code === code);
-        entries.push({ code, nameKo: meta.nameKo, cur, val, krw, usd, limit, status });
+        const meta = countriesMeta.find((c) => c.code === code);
+        entries.push({ code, nameKo: meta?.nameKo || code, cur, val, krw, usd, limit, status });
       }
       if (!entries.length) {
         calcOutput.innerHTML = '';
@@ -415,12 +382,12 @@ const jsonLd = [
           const pct = krEntry && krEntry.krw > 0 ? ((krEntry.krw - e.krw) / krEntry.krw) * 100 : null;
           return `
             <tr class="${e.krw === minKrw ? 'is-lowest' : ''}">
-              <th scope="row">${escapeHtml(e.nameKo)} (${e.code})${e.krw === minKrw ? ' <span class="badge badge-save">최저가</span>' : ''}</th>
-              <td class="num">${e.cur} ${e.val.toLocaleString('en-US')}</td>
+              <th scope="row">${esc(e.nameKo)} (${esc(e.code)})${e.krw === minKrw ? ' <span class="badge badge-save">최저가</span>' : ''}</th>
+              <td class="num">${esc(e.cur)} ${e.val.toLocaleString('en-US')}</td>
               <td class="num"><strong>${fmtKrw(e.krw)}</strong></td>
               <td class="num text-muted">${fmtUsd(e.usd)}</td>
               <td class="num ${diff !== null && diff < 0 ? 'text-save' : diff !== null && diff > 0 ? 'text-high' : 'text-muted'}">
-                ${diff === null ? '-' : diff === 0 ? '기준가' : `${diff < 0 ? '-' : '+'}${fmtKrw(Math.abs(diff))} (${Math.abs(pct).toFixed(1)}%)`}
+                ${diff === null ? '-' : diff === 0 ? '기준가' : `${diff < 0 ? '-' : '+'}${fmtKrw(Math.abs(diff))} (${Math.abs(pct || 0).toFixed(1)}%)`}
               </td>
               <td>${dutyBadgeHtml(e.status, e.limit, false)}</td>
             </tr>`;

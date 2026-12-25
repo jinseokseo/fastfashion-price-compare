@@ -2,61 +2,65 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import DutyBadge from '../../components/DutyBadge.astro';
 import ProductThumb from '../../components/ProductThumb.astro';
+import { getLiveCatalogSnapshot, getProductHistory } from '../../lib/server/catalog-service';
 import {
   buildBreadcrumbJsonLd,
-  buildProductComparison,
   buildProductJsonLd,
   formatBrandLabel,
   formatKrw,
+  formatKstDateTime,
+  formatLocalPrice,
   formatSignedKrw,
   formatUsd,
   getAbsoluteUrl,
-  getComparisonsByBrand,
-  products,
   withBase,
-  type Product,
-} from '../../lib/pricing';
+} from '../../lib/pricing-shared';
 
-export function getStaticPaths() {
-  return products.map((product) => ({
-    params: { slug: product.slug },
-    props: { product },
-  }));
+const snapshot = await getLiveCatalogSnapshot();
+const slug = Astro.params.slug || '';
+const comp = snapshot.comparisons.find((c) => c.product.slug === slug);
+
+if (!comp) {
+  return new Response('Product not found', { status: 404 });
 }
 
-interface Props {
-  product: Product;
-}
-
-const { product } = Astro.props;
-const comp = buildProductComparison(product);
+const history = await getProductHistory(comp.product.sku);
 const brandDisplay = formatBrandLabel(comp.brand);
-const canonicalPath = `/products/${product.slug}/`;
-const pageUrl = getAbsoluteUrl(canonicalPath, Astro.site);
+const canonicalPath = `/products/${comp.product.slug}/`;
+const pageUrl = getAbsoluteUrl(canonicalPath, Astro.url);
 
-const related = getComparisonsByBrand(product.brandId)
-  .filter((c) => c.product.sku !== product.sku)
-  .sort((a, b) => Number(b.hasAnySale) - Number(a.hasAnySale))
+const related = snapshot.comparisons
+  .filter((c) => c.brand.id === comp.brand.id && c.product.sku !== comp.product.sku)
   .slice(0, 6);
 
 const jsonLd = [
   buildProductJsonLd(comp, pageUrl),
   buildBreadcrumbJsonLd([
-    { name: '전체 비교', url: getAbsoluteUrl('/', Astro.site) },
-    {
-      name: brandDisplay,
-      url: getAbsoluteUrl(`/brands/${comp.brand.id}/`, Astro.site),
-    },
+    { name: '전체 비교', url: getAbsoluteUrl('/', Astro.url) },
+    { name: brandDisplay, url: getAbsoluteUrl(`/brands/${comp.brand.id}/`, Astro.url) },
     { name: `${comp.product.nameKo} (${comp.product.lookupCode})`, url: pageUrl },
   ]),
 ];
 
 const sortedCountries = [...comp.countryPrices].sort((a, b) => a.krwPrice - b.krwPrice);
+const savePayload = {
+  sku: comp.product.sku,
+  lookupCode: comp.product.lookupCode,
+  slug: comp.product.slug,
+  brandId: comp.brand.id,
+  brandName: comp.brand.name,
+  productNameKo: comp.product.nameKo,
+  color: comp.product.color,
+};
 ---
 
 <BaseLayout
   title={`${comp.brand.nameKo} ${comp.product.nameKo} (${comp.product.lookupCode}) 국가별 직구 가격 비교`}
   description={comp.aeoSummary}
+  brands={snapshot.brands}
+  updatedAt={snapshot.catalogUpdatedAt}
+  fxSource={snapshot.fx.source}
+  fxIsLive={snapshot.fx.isLive}
   canonicalPath={canonicalPath}
   jsonLd={jsonLd}
   activeNav={comp.brand.id}
@@ -88,9 +92,7 @@ const sortedCountries = [...comp.countryPrices].sort((a, b) => a.krwPrice - b.kr
         <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.45rem;">
           <h1 style="margin: 0;">{comp.product.nameKo}</h1>
           {comp.hasAnySale && (
-            <span class="badge badge-sale">
-              최대 {comp.maxSalePercent.toFixed(0)}% SALE
-            </span>
+            <span class="badge badge-sale">최대 {comp.maxSalePercent.toFixed(0)}% SALE</span>
           )}
           {comp.unlockedDutyFreeBySale && (
             <span class="badge badge-duty-flip">세일로 면세 전환</span>
@@ -99,7 +101,7 @@ const sortedCountries = [...comp.countryPrices].sort((a, b) => a.krwPrice - b.kr
         <p class="lead">
           {comp.product.name} — {comp.product.description}
         </p>
-        <div style="margin-top: 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <div style="margin-top: 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
           <a
             href={comp.lowestCountry.url}
             target="_blank"
@@ -109,13 +111,19 @@ const sortedCountries = [...comp.countryPrices].sort((a, b) => a.krwPrice - b.kr
             최저가 {comp.lowestCountry.country.nameKo} ({comp.lowestCountry.country.code}){' '}
             {comp.lowestCountry.urlType === 'product' ? '제품 바로가기 ↗' : '공홈 품번 검색 ↗'}
           </a>
-          <a
-            href={withBase(`/lookup/?brand=${comp.brand.id}&sku=${encodeURIComponent(comp.product.lookupCode)}`)}
-            class="official-link"
-            style="height: 36px;"
-          >
-            품번 비교기에서 열기
-          </a>
+          <input
+            id="target-price-input"
+            type="number"
+            min="1000"
+            step="1000"
+            class="control-input"
+            style="width: 170px; min-width: 140px;"
+            placeholder="목표가(KRW) 선택"
+          />
+          <button type="button" id="save-watch-btn" class="official-link" style="height: 36px; cursor: pointer;">
+            관심 저장
+          </button>
+          <span id="save-watch-status" style="font-size: 0.82rem;"></span>
         </div>
       </div>
     </div>
@@ -129,9 +137,7 @@ const sortedCountries = [...comp.countryPrices].sort((a, b) => a.krwPrice - b.kr
   <dl class="sku-meta-grid" aria-label="상품 기본 정보">
     <div class="sku-meta-card">
       <dt>브랜드 / 카테고리</dt>
-      <dd>
-        {brandDisplay} · {comp.product.categoryKo}
-      </dd>
+      <dd>{brandDisplay} · {comp.product.categoryKo}</dd>
     </div>
     <div class="sku-meta-card">
       <dt>품번 / SKU 코드</dt>
@@ -201,13 +207,9 @@ const sortedCountries = [...comp.countryPrices].sort((a, b) => a.krwPrice - b.kr
             sortedCountries.map((cp) => (
               <tr class={cp.isLowest ? 'is-lowest' : undefined}>
                 <th scope="row">
-                  <span>
-                    {cp.country.nameKo} ({cp.country.code})
-                  </span>
+                  <span>{cp.country.nameKo} ({cp.country.code})</span>
                   {cp.isLowest && (
-                    <span class="badge badge-save" style="margin-left: 0.35rem;">
-                      최저가
-                    </span>
+                    <span class="badge badge-save" style="margin-left: 0.35rem;">최저가</span>
                   )}
                   <div class="text-muted" style="font-size: 0.74rem; font-weight: 400;">
                     {cp.vatIncluded ? 'VAT 포함가' : 'Sales Tax 별도'}
@@ -215,24 +217,16 @@ const sortedCountries = [...comp.countryPrices].sort((a, b) => a.krwPrice - b.kr
                 </th>
                 <td style="font-family: var(--font-mono);">{cp.currency}</td>
                 <td class="num">
-                  {cp.isOnSale && (
-                    <span class="price-orig">{cp.originalLocalFormatted}</span>
-                  )}
-                  <data value={cp.localPrice}>
-                    <strong>{cp.localFormatted}</strong>
-                  </data>
+                  {cp.isOnSale && <span class="price-orig">{cp.originalLocalFormatted}</span>}
+                  <data value={cp.localPrice}><strong>{cp.localFormatted}</strong></data>
                   {cp.isOnSale && (
                     <div style="margin-top: 0.15rem;">
-                      <span class="badge badge-sale">
-                        {cp.saleLabel} -{cp.salePercent.toFixed(0)}%
-                      </span>
+                      <span class="badge badge-sale">{cp.saleLabel} -{cp.salePercent.toFixed(0)}%</span>
                     </div>
                   )}
                 </td>
                 <td class="num">
-                  <data value={cp.krwPrice}>
-                    <strong>{formatKrw(cp.krwPrice)}</strong>
-                  </data>
+                  <data value={cp.krwPrice}><strong>{formatKrw(cp.krwPrice)}</strong></data>
                 </td>
                 <td class="num text-muted">{formatUsd(cp.usdPrice)}</td>
                 <td
@@ -299,31 +293,49 @@ const sortedCountries = [...comp.countryPrices].sort((a, b) => a.krwPrice - b.kr
         </tbody>
       </table>
     </div>
-    <p class="footnote">
-      * <strong>제품 바로가기</strong>는 실제 공식 상세 URL이 검증된 항목이며,{' '}
-      <strong>공홈 SKU 검색</strong>은 404 오류를 방지하기 위해 해당 국가 스토어의 품번/상품명
-      검색 결과 페이지로 직행합니다.
-    </p>
   </section>
 
   {
-    comp.lowestDutyFreeCountry &&
-      comp.lowestDutyFreeCountry.country.code !== comp.lowestCountry.country.code && (
-        <section class="info-panel" style="margin-top: 1.25rem;">
-          <h3 style="margin-top: 0;">면세 한도 내 최저가 참고</h3>
-          <p style="margin-bottom: 0;">
-            전체 최저가({comp.lowestCountry.country.nameKo})는 면세 한도를 초과합니다. 관부가세
-            없이 구매 가능한 최저가 국가는{' '}
-            <strong>
-              {comp.lowestDutyFreeCountry.country.nameKo}(
-              {comp.lowestDutyFreeCountry.localFormatted}, 약{' '}
-              {formatKrw(comp.lowestDutyFreeCountry.krwPrice)}, 면세 한도 $
-              {comp.lowestDutyFreeCountry.dutyThresholdUsd})
-            </strong>
-            입니다.
-          </p>
-        </section>
-      )
+    history.length > 0 && (
+      <section aria-labelledby="history-heading" style="margin-top: 2rem;">
+        <h2 id="history-heading">가격 변동 이력</h2>
+        <div class="table-wrap">
+          <table class="price-table" style="min-width: 560px;">
+            <thead>
+              <tr>
+                <th scope="col">기록 일시 (KST)</th>
+                <th scope="col">국가</th>
+                <th scope="col" class="num">판매가</th>
+                <th scope="col">세일 여부</th>
+              </tr>
+            </thead>
+            <tbody>
+              {history.slice(0, 10).map((h) => (
+                <tr>
+                  <td style="font-family: var(--font-mono); font-size: 0.82rem;">
+                    {formatKstDateTime(h.recordedAt)}
+                  </td>
+                  <td>{h.countryCode}</td>
+                  <td class="num">
+                    {h.isOnSale && h.originalPrice > h.price && (
+                      <span class="price-orig">{formatLocalPrice(h.originalPrice, h.currency)}</span>
+                    )}
+                    {formatLocalPrice(h.price, h.currency)}
+                  </td>
+                  <td>
+                    {h.isOnSale ? (
+                      <span class="badge badge-sale">{h.saleLabel || 'SALE'}</span>
+                    ) : (
+                      <span class="badge badge-neutral">정상가</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    )
   }
 
   <section aria-labelledby="related-heading">
@@ -347,9 +359,7 @@ const sortedCountries = [...comp.countryPrices].sort((a, b) => a.krwPrice - b.kr
               <div style="margin-top: 0.5rem; font-family: var(--font-mono); font-size: 0.85rem;">
                 최저 {item.lowestCountry.country.code}{' '}
                 <strong class="text-save">{formatKrw(item.lowestCountry.krwPrice)}</strong>{' '}
-                <span class="text-save">
-                  ({item.lowestCountry.discountPercent.toFixed(1)}% ↓)
-                </span>
+                <span class="text-save">({item.lowestCountry.discountPercent.toFixed(1)}% ↓)</span>
               </div>
             </a>
           </li>
@@ -357,4 +367,42 @@ const sortedCountries = [...comp.countryPrices].sort((a, b) => a.krwPrice - b.kr
       }
     </ul>
   </section>
+
+  <script is:inline define:vars={{ SAVE_PAYLOAD: savePayload }}>
+    window.__SAVE_PAYLOAD__ = SAVE_PAYLOAD;
+  </script>
+  <script>
+    import {
+      ensureSignedInAndSaveItem,
+      shouldFallbackToExternalBrowser,
+    } from '../../lib/firebase-client';
+
+    const btn = document.getElementById('save-watch-btn') as HTMLButtonElement | null;
+    const statusEl = document.getElementById('save-watch-status');
+    const targetEl = document.getElementById('target-price-input') as HTMLInputElement | null;
+    const payload = (window as unknown as { __SAVE_PAYLOAD__: { sku: string; lookupCode: string; slug: string; brandId: string; brandName: string; productNameKo: string; color: string } }).__SAVE_PAYLOAD__;
+
+    btn?.addEventListener('click', async () => {
+      if (!btn || !statusEl) return;
+      btn.disabled = true;
+      statusEl.className = 'text-muted';
+      statusEl.textContent = '저장 중...';
+      try {
+        const rawTarget = targetEl?.value ? Number(targetEl.value) : null;
+        await ensureSignedInAndSaveItem({
+          ...payload,
+          targetKrwPrice: rawTarget && rawTarget > 0 ? rawTarget : null,
+        });
+        statusEl.className = 'text-save';
+        statusEl.innerHTML = '저장되었습니다. <a href="/my/">내 관심에서 보기 →</a>';
+      } catch (err) {
+        statusEl.className = 'text-high';
+        statusEl.textContent = shouldFallbackToExternalBrowser(err)
+          ? '새 브라우저 창에서 로그인한 뒤 다시 저장해 주세요.'
+          : '저장에 실패했습니다.';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
 </BaseLayout>

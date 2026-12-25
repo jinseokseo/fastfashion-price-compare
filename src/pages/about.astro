@@ -1,19 +1,19 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { getLiveCatalogSnapshot } from '../lib/server/catalog-service';
 import {
   buildBreadcrumbJsonLd,
-  exchangeRates,
   formatKstDate,
   getAbsoluteUrl,
-  priceMeta,
-} from '../lib/pricing';
+} from '../lib/pricing-shared';
 
-const updatedDateKo = formatKstDate(priceMeta.updatedAt);
-const pageUrl = getAbsoluteUrl('/about/', Astro.site);
+const snapshot = await getLiveCatalogSnapshot();
+const updatedDateKo = formatKstDate(snapshot.catalogUpdatedAt);
+const pageUrl = getAbsoluteUrl('/about/', Astro.url);
 
 const jsonLd = [
   buildBreadcrumbJsonLd([
-    { name: '전체 비교', url: getAbsoluteUrl('/', Astro.site) },
+    { name: '전체 비교', url: getAbsoluteUrl('/', Astro.url) },
     { name: '계산 기준 및 이미지 정책', url: pageUrl },
   ]),
 ];
@@ -21,7 +21,11 @@ const jsonLd = [
 
 <BaseLayout
   title="계산 기준 · 이미지 URL 리스크 판단 · 법적 원칙 | 글로벌 패스트패션 직구 인덱스"
-  description="원화 환산 공식, 미국 $200 / 기타 국가 $150 면세 한도 판정, 세일가 면세 전환 계산, 그리고 상품 이미지 외부 URL 핫링킹 리스크 판단 및 opt-in 연동 정책을 안내합니다."
+  description="실시간 원화 환산 공식, 미국 $200 / 기타 국가 $150 면세 한도 판정, 세일가 면세 전환 계산, 그리고 상품 이미지 외부 URL 핫링킹 리스크 판단 및 opt-in 연동 정책을 안내합니다."
+  brands={snapshot.brands}
+  updatedAt={snapshot.catalogUpdatedAt}
+  fxSource={snapshot.fx.source}
+  fxIsLive={snapshot.fx.isLive}
   canonicalPath="/about/"
   jsonLd={jsonLd}
   activeNav="about"
@@ -30,22 +34,23 @@ const jsonLd = [
     <p class="eyebrow">Methodology · Image Risk Assessment · Compliance</p>
     <h1>계산 기준 및 이미지 정책</h1>
     <p class="lead">
-      본 사이트는 별도 백엔드 서버 없이 Astro 정적 빌드(SSG) + JSON 데이터 + GitHub Actions로
-      운영됩니다. 아래에 가격/세일 계산식과 이미지 URL 핫링킹 리스크 판단 결과를 투명하게 공개합니다.
+      실시간 환율과 국가별 판매가 비교 공식, 관부가세 면세 한도 기준, 그리고 외부 상품 이미지
+      URL(핫링킹)에 대한 법적·기술적 리스크 판단 결과를 투명하게 안내합니다.
     </p>
   </header>
 
   <div class="info-grid">
     <section class="info-panel">
-      <h3>1. 원화 환산 · 세일 할인율 공식</h3>
+      <h3>1. 실시간 원화 환산 · 세일 할인율 공식</h3>
       <p>
-        업데이트일({updatedDateKo}) 기준 환율(<code>data/exchange_rates.json</code>)로 각 국가
-        판매가를 KRW로 환산합니다.
+        기준일({updatedDateKo}) 최신 환율(<strong>{snapshot.fx.source}</strong>)로 각 국가
+        판매가를 KRW로 즉시 환산합니다.
       </p>
       <ul>
         <li>원화 환산가 = 현지 현재가(세일가) × 통화별 KRW 환율</li>
         <li>현지 세일률(%) = (현지 정가 - 현지 세일가) ÷ 현지 정가 × 100</li>
         <li>한국 대비 절약률(%) = (한국 현재가 - 원화 환산가) ÷ 한국 현재가 × 100</li>
+        <li>환율은 1시간 주기로 자동 갱신되며, 로그인 후 상단 버튼으로 즉시 갱신할 수 있습니다.</li>
       </ul>
     </section>
 
@@ -83,7 +88,7 @@ const jsonLd = [
               <td>
                 단순 링크와 달리 사이트 내 <code>&lt;img&gt;</code> 직접 임베드는 이용약관상
                 무단 상업 전시·트래픽 전용(핫링킹) 위반 소지가 있으며, 특히 한국 내 별도
-                유통사 CDN(<code>image.thehyundai.com</code> 등) 이미지는 권리 관계가 복잡합니다.
+                유통사 CDN 이미지는 권리 관계가 더 복잡합니다.
               </td>
             </tr>
             <tr>
@@ -91,19 +96,18 @@ const jsonLd = [
               <td><span class="badge badge-high">고위험</span></td>
               <td>
                 Inditex(Massimo Dutti)·H&amp;M Group(COS/ARKET/H&amp;M)·UNIQLO CDN은 Referer
-                차단(403), 봇 방어(Akamai/Cloudflare), Signed URL 및 해시 경로 만료로 정적
-                사이트에서 깨진 이미지가 빈번하게 발생합니다.
+                차단(403), 봇 방어, Signed URL 만료로 인해 깨진 이미지가 빈번하게 발생합니다.
               </td>
             </tr>
             <tr>
               <th scope="row">채택한 안전한 설계</th>
               <td><span class="badge badge-save">저위험 (권장)</span></td>
               <td>
-                <strong>기본값:</strong> <code>imageUrl: null</code> 유지 + 컬러 HEX 스와치 및
-                타이포그래피 카드 제공(저작권 리스크 0%).<br />
+                <strong>기본값:</strong> 외부 이미지를 무단 연결하지 않고 컬러 HEX 스와치와
+                타이포그래피 카드를 표시합니다.<br />
                 <strong>확장 슬롯:</strong> 정식 제휴(Awin/Rakuten/Impact/CJ 어필리에이트 피드)나
-                명시적 허가 URL 확보 시에만 <code>imageSourceType: "official_affiliate"</code>로
-                활성화하며, <code>referrerpolicy="no-referrer"</code> + 오류 시 자동 폴백이 적용됩니다.
+                명시적 허가 URL 확보 시에만 opt-in으로 활성화하며, <code>referrerpolicy="no-referrer"</code>
+                및 오류 시 자동 폴백을 적용합니다.
               </td>
             </tr>
           </tbody>
@@ -115,8 +119,7 @@ const jsonLd = [
       <h3>4. 공홈 링크 정책 (제품 URL vs 검색 URL)</h3>
       <ul>
         <li>
-          <strong>제품 바로가기 ↗:</strong> 실제 공식 제품 상세 URL이 검증된 항목(현재 COS·ARKET
-          일부 12개 링크)
+          <strong>제품 바로가기 ↗:</strong> 실제 공식 제품 상세 URL이 검증된 항목
         </li>
         <li>
           <strong>공홈 품번 검색 ↗:</strong> 추측성 URL로 인한 404 오류를 막기 위해 각 국가 공식
@@ -126,12 +129,13 @@ const jsonLd = [
     </section>
 
     <section class="info-panel">
-      <h3>5. 자동 업데이트 파이프라인</h3>
+      <h3>5. 개인화 및 데이터 유의사항</h3>
       <ul>
-        <li>스케줄: 매일 <strong>04:00 KST (UTC 19:00)</strong> GitHub Actions 실행</li>
-        <li>환율 소스: <code>{exchangeRates.source}</code> (<code>USE_LIVE_FX=true</code> 지원)</li>
-        <li>가격 소스: <code>{priceMeta.source}</code></li>
-        <li><code>update_data.py</code>에서 <code>imageUrl</code> 허가 여부 및 세일가 무결성 자동 검증</li>
+        <li>관심 상품 찜 및 미등록 품번 추적 요청은 Google 로그인 후 개인 계정별로 저장됩니다.</li>
+        <li>
+          초기 카탈로그 가격·세일 수치는 참고용 샘플 데이터로 시작하며, 제휴 피드·실시간 업데이트가
+          반영될 때마다 가격 변동 이력이 함께 기록됩니다.
+        </li>
       </ul>
     </section>
   </div>
