@@ -1,0 +1,33 @@
+---
+import { brands, withBase } from '../lib/pricing';
+
+interface Props {
+  activeBrand?: string;
+}
+
+const { activeBrand = 'all' } = Astro.props;
+---
+
+<nav class="brand-nav" aria-label="브랜드별 보기">
+  <a
+    href={withBase('/')}
+    class="brand-pill"
+    aria-current={activeBrand === 'all' ? 'page' : undefined}
+  >
+    전체 5개 브랜드
+  </a>
+  {
+    brands.map((brand) => (
+      <a
+        href={withBase(`/brands/${brand.id}/`)}
+        class="brand-pill"
+        aria-current={activeBrand === brand.id ? 'page' : undefined}
+      >
+        <span>{brand.nameKo}</span>
+        {brand.nameKo !== brand.name && (
+          <span style="opacity: 0.65; font-size: 0.78em;">{brand.name}</span>
+        )}
+      </a>
+    ))
+  }
+</nav>

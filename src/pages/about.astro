@@ -1,0 +1,90 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import {
+  buildBreadcrumbJsonLd,
+  exchangeRates,
+  formatKstDate,
+  getAbsoluteUrl,
+  priceMeta,
+} from '../lib/pricing';
+
+const updatedDateKo = formatKstDate(priceMeta.updatedAt);
+const pageUrl = getAbsoluteUrl('/about/', Astro.site);
+
+const jsonLd = [
+  buildBreadcrumbJsonLd([
+    { name: '전체 비교', url: getAbsoluteUrl('/', Astro.site) },
+    { name: '계산 기준 및 안내', url: pageUrl },
+  ]),
+];
+---
+
+<BaseLayout
+  title="계산 기준 · 면세 한도 · 법적 원칙 | 글로벌 패스트패션 직구 인덱스"
+  description="글로벌 패스트패션 직구 가격 비교의 원화 환산 기준, 미국 $200 / 기타 국가 $150 관부가세 면세 한도 판정, 정적 자동화 아키텍처, 저작권 보호 원칙을 안내합니다."
+  canonicalPath="/about/"
+  jsonLd={jsonLd}
+  activeNav="about"
+>
+  <header class="page-header">
+    <p class="eyebrow">Methodology · Architecture · Compliance</p>
+    <h1>계산 기준 및 서비스 원칙</h1>
+    <p class="lead">
+      본 사이트는 별도 백엔드 서버나 데이터베이스 없이 GitHub 리포지토리 내 JSON 파일,
+      GitHub Actions 일일 스케줄러, Astro 정적 빌드(SSG)만으로 운영됩니다.
+    </p>
+  </header>
+
+  <div class="info-grid">
+    <section class="info-panel">
+      <h3>1. 원화 환산 및 할인율 공식</h3>
+      <p>
+        기준 업데이트일({updatedDateKo})의 환율 파일(<code>data/exchange_rates.json</code>)을
+        적용해 각 국가 현지 정가를 KRW로 환산합니다.
+      </p>
+      <ul>
+        <li>원화 환산가 = 현지 정가 × 통화별 KRW 환율</li>
+        <li>한국 대비 차액 = 원화 환산가 - 한국 공홈 정가</li>
+        <li>할인율(%) = (한국 공홈 정가 - 원화 환산가) ÷ 한국 공홈 정가 × 100</li>
+      </ul>
+    </section>
+
+    <section class="info-panel">
+      <h3>2. 관부가세 목록통관 면세 판정</h3>
+      <p>원화 환산가를 다시 USD 기준으로 역산해 면세 한도 초과 여부를 계산합니다.</p>
+      <ul>
+        <li><strong>미국(US):</strong> $200.00 이하 시 면세 가능</li>
+        <li><strong>그 외 국가(JP·GB·DE·ES):</strong> $150.00 이하 시 면세 가능</li>
+        <li>
+          실제 통관 시에는 관세청 주간 고시환율과 현지 배송비·할인 전후 물품가격이 기준이
+          되므로 경계 금액($145~$155 등)은 여유를 두고 판단해야 합니다.
+        </li>
+      </ul>
+    </section>
+
+    <section class="info-panel">
+      <h3>3. 저작권 및 서버 부하 최소화 원칙</h3>
+      <ul>
+        <li>
+          <strong>이미지 무저장 원칙:</strong> 브랜드 공식 상품 이미지를 복제·호스팅하지 않고
+          텍스트(브랜드·상품명·SKU·컬러·가격)와 공식 링크만 노출합니다.
+        </li>
+        <li>
+          <strong>MVP 어댑터 구조:</strong> 초기 버전은 크롤링 차단을 방지하기 위해 샘플
+          JSON 데이터(<code>mock-adapter</code>)로 구동되며, 실연동용 어댑터에는{' '}
+          <code>robots.txt</code> 검증과 최소 2.5초 요청 간격 제한이 구현되어 있습니다.
+        </li>
+      </ul>
+    </section>
+
+    <section class="info-panel">
+      <h3>4. 자동 업데이트 파이프라인</h3>
+      <ul>
+        <li>스케줄: 매일 <strong>04:00 KST (UTC 19:00)</strong> GitHub Actions 실행</li>
+        <li>환율 소스: <code>{exchangeRates.source}</code> (<code>USE_LIVE_FX=true</code>로 Frankfurter API 전환 가능)</li>
+        <li>가격 소스: <code>{priceMeta.source}</code></li>
+        <li>변경 사항이 감지되면 JSON 파일 자동 커밋·푸시 후 GitHub Pages 정적 재배포</li>
+      </ul>
+    </section>
+  </div>
+</BaseLayout>

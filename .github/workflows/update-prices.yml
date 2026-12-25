@@ -1,0 +1,62 @@
+name: Update Prices and Exchange Rates
+
+on:
+  schedule:
+    # Daily at 04:00 KST (UTC 19:00)
+    - cron: '0 19 * * *'
+  workflow_dispatch:
+    inputs:
+      live_fx:
+        description: 'Fetch live ECB FX rates from Frankfurter API (true/false)'
+        required: false
+        default: 'false'
+        type: string
+      simulate_change:
+        description: 'Apply deterministic +/-1% mock delta for testing (true/false)'
+        required: false
+        default: 'false'
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update-data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run data update script
+        env:
+          DATA_MODE: ${{ vars.DATA_MODE || 'mock' }}
+          USE_LIVE_FX: ${{ inputs.live_fx || vars.USE_LIVE_FX || 'false' }}
+        run: |
+          ARGS=""
+          if [ "${{ inputs.simulate_change }}" = "true" ]; then
+            ARGS="--simulate-change"
+          fi
+          python3 scripts/update_data.py $ARGS
+
+      - name: Commit and push updated JSON files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/exchange_rates.json data/prices.json data/products.json
+          if git diff --cached --quiet; then
+            echo "No changes to JSON datasets."
+            exit 0
+          fi
+          git commit -m "chore(data): update exchange rates and prices [skip ci]"
+          git push origin HEAD:main

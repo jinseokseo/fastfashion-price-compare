@@ -1,0 +1,142 @@
+---
+import '../styles/global.css';
+import {
+  brands,
+  formatKstDateTime,
+  getAbsoluteUrl,
+  priceMeta,
+  withBase,
+} from '../lib/pricing';
+
+interface Props {
+  title: string;
+  description: string;
+  canonicalPath?: string;
+  jsonLd?: Record<string, unknown> | Array<Record<string, unknown>>;
+  activeNav?: string;
+}
+
+const {
+  title,
+  description,
+  canonicalPath = '/',
+  jsonLd,
+  activeNav = '',
+} = Astro.props;
+
+const canonicalUrl = getAbsoluteUrl(canonicalPath, Astro.site);
+const updatedDisplay = formatKstDateTime(priceMeta.updatedAt);
+const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
+---
+
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <link rel="sitemap" href={withBase('/sitemap-index.xml')} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    {
+      jsonLdBlocks.map((block) => (
+        <script
+          is:inline
+          type="application/ld+json"
+          set:html={JSON.stringify(block)}
+        />
+      ))
+    }
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href={withBase('/')} class="brand-mark">
+          <span>패스트패션 직구 인덱스</span>
+          <span class="brand-mark-sub">KRW Index</span>
+        </a>
+        <nav class="top-nav" aria-label="주요 메뉴">
+          <a
+            href={withBase('/')}
+            aria-current={activeNav === 'home' ? 'page' : undefined}
+          >
+            전체 비교
+          </a>
+          {
+            brands.map((brand) => (
+              <a
+                href={withBase(`/brands/${brand.id}/`)}
+                aria-current={activeNav === brand.id ? 'page' : undefined}
+              >
+                {brand.name}
+              </a>
+            ))
+          }
+          <a
+            href={withBase('/about/')}
+            aria-current={activeNav === 'about' ? 'page' : undefined}
+          >
+            계산 기준
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <div class="meta-banner">
+      <div class="container meta-banner-inner">
+        <span>
+          최근 업데이트: <time datetime={priceMeta.updatedAt}>{updatedDisplay} KST</time> ·
+          매일 04:00 KST 자동 갱신
+        </span>
+        {
+          priceMeta.isMockData && (
+            <span class="meta-tag">
+              MVP 샘플 데이터 (실연동 어댑터 내장)
+            </span>
+          )
+        }
+      </div>
+    </div>
+
+    <main>
+      <div class="container">
+        <slot />
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div>
+          <p style="margin: 0 0 0.35rem; font-weight: 600; color: var(--ink);">
+            글로벌 패스트패션 직구 가격 비교 (Static SSG)
+          </p>
+          <p style="margin: 0; max-width: 66ch;">
+            저작권 보호를 위해 상품 이미지를 무단 호스팅하지 않고 텍스트(브랜드명·SKU·컬러·가격)와
+            각 국가 공식 스토어 링크만 제공합니다. 실제 결제 시 카드사 환율 수수료, 해외 배송대행지
+            비용, 미국 주별 판매세(Sales Tax), 관부가세에 따라 최종 구매가가 달라질 수 있습니다.
+          </p>
+        </div>
+        <div class="footer-links" aria-label="푸터 링크">
+          <a href={withBase('/about/')}>계산 기준 및 면세 안내</a>
+          <a href={withBase('/sitemap-index.xml')}>Sitemap</a>
+          <a href={withBase('/robots.txt')}>robots.txt</a>
+          <a href={withBase('/llms.txt')}>llms.txt</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

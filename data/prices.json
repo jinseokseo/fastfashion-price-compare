@@ -1,0 +1,191 @@
+{
+  "updatedAt": "2026-12-25T04:00:00+09:00",
+  "updatedAtUtc": "2026-12-24T19:00:00Z",
+  "source": "mock-adapter",
+  "isMockData": true,
+  "note": "초기 MVP 검증용 샘플(Mock) 가격 데이터입니다. 무단 이미지 호스팅 없이 텍스트 및 각 국가 공식 스토어 링크만 제공합니다.",
+  "countries": [
+    {
+      "code": "KR",
+      "name": "Korea",
+      "nameKo": "한국",
+      "currency": "KRW",
+      "symbol": "₩",
+      "isBaseline": true,
+      "dutyThresholdUsd": null,
+      "shippingNote": "국내 공식 온라인 스토어(기준가)"
+    },
+    {
+      "code": "US",
+      "name": "United States",
+      "nameKo": "미국",
+      "currency": "USD",
+      "symbol": "$",
+      "isBaseline": false,
+      "dutyThresholdUsd": 200,
+      "shippingNote": "배대지 경유 필요 · 목록통관 $200 면세"
+    },
+    {
+      "code": "JP",
+      "name": "Japan",
+      "nameKo": "일본",
+      "currency": "JPY",
+      "symbol": "¥",
+      "isBaseline": false,
+      "dutyThresholdUsd": 150,
+      "shippingNote": "배대지 경유 필요 · 목록통관 $150 면세"
+    },
+    {
+      "code": "GB",
+      "name": "United Kingdom",
+      "nameKo": "영국",
+      "currency": "GBP",
+      "symbol": "£",
+      "isBaseline": false,
+      "dutyThresholdUsd": 150,
+      "shippingNote": "배대지 경유 필요 · 목록통관 $150 면세"
+    },
+    {
+      "code": "DE",
+      "name": "Germany",
+      "nameKo": "독일",
+      "currency": "EUR",
+      "symbol": "€",
+      "isBaseline": false,
+      "dutyThresholdUsd": 150,
+      "shippingNote": "배대지 경유 필요 · 목록통관 $150 면세"
+    },
+    {
+      "code": "ES",
+      "name": "Spain",
+      "nameKo": "스페인",
+      "currency": "EUR",
+      "symbol": "€",
+      "isBaseline": false,
+      "dutyThresholdUsd": 150,
+      "shippingNote": "배대지 경유 필요 · 목록통관 $150 면세"
+    }
+  ],
+  "items": {
+    "MD-6405555": {
+      "KR": { "price": 399000, "currency": "KRW", "url": "https://www.massimodutti.com/kr/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "US": { "price": 299.0, "currency": "USD", "url": "https://www.massimodutti.com/us/", "inStock": true, "vatIncluded": false, "checkedAt": "2026-12-24T19:00:00Z" },
+      "JP": { "price": 42990, "currency": "JPY", "url": "https://www.massimodutti.com/jp/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "GB": { "price": 199.0, "currency": "GBP", "url": "https://www.massimodutti.com/gb/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "DE": { "price": 229.0, "currency": "EUR", "url": "https://www.massimodutti.com/de/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "ES": { "price": 199.0, "currency": "EUR", "url": "https://www.massimodutti.com/es/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" }
+    },
+    "MD-0918312": {
+      "KR": { "price": 279000, "currency": "KRW", "url": "https://www.massimodutti.com/kr/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "US": { "price": 189.0, "currency": "USD", "url": "https://www.massimodutti.com/us/", "inStock": true, "vatIncluded": false, "checkedAt": "2026-12-24T19:00:00Z" },
+      "JP": { "price": 25990, "currency": "JPY", "url": "https://www.massimodutti.com/jp/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "GB": { "price": 129.0, "currency": "GBP", "url": "https://www.massimodutti.com/gb/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "DE": { "price": 149.0, "currency": "EUR", "url": "https://www.massimodutti.com/de/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "ES": { "price": 129.0, "currency": "EUR", "url": "https://www.massimodutti.com/es/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" }
+    },
+    "MD-2034250": {
+      "KR": { "price": 239000, "currency": "KRW", "url": "https://www.massimodutti.com/kr/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "US": { "price": 169.0, "currency": "USD", "url": "https://www.massimodutti.com/us/", "inStock": true, "vatIncluded": false, "checkedAt": "2026-12-24T19:00:00Z" },
+      "JP": { "price": 22990, "currency": "JPY", "url": "https://www.massimodutti.com/jp/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "GB": { "price": 119.0, "currency": "GBP", "url": "https://www.massimodutti.com/gb/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "DE": { "price": 129.0, "currency": "EUR", "url": "https://www.massimodutti.com/de/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "ES": { "price": 109.0, "currency": "EUR", "url": "https://www.massimodutti.com/es/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" }
+    },
+    "COS-1166586001": {
+      "KR": { "price": 105000, "currency": "KRW", "url": "https://www.cos.com/ko-kr/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "US": { "price": 69.0, "currency": "USD", "url": "https://www.cos.com/en_usd/", "inStock": true, "vatIncluded": false, "checkedAt": "2026-12-24T19:00:00Z" },
+      "JP": { "price": 8900, "currency": "JPY", "url": "https://www.cos.com/ja-jp/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "GB": { "price": 45.0, "currency": "GBP", "url": "https://www.cos.com/en_gbp/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "DE": { "price": 49.0, "currency": "EUR", "url": "https://www.cos.com/en_eur/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "ES": { "price": 49.0, "currency": "EUR", "url": "https://www.cos.com/es-es/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" }
+    },
+    "COS-0960679001": {
+      "KR": { "price": 69000, "currency": "KRW", "url": "https://www.cos.com/ko-kr/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "US": { "price": 49.0, "currency": "USD", "url": "https://www.cos.com/en_usd/", "inStock": true, "vatIncluded": false, "checkedAt": "2026-12-24T19:00:00Z" },
+      "JP": { "price": 6500, "currency": "JPY", "url": "https://www.cos.com/ja-jp/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "GB": { "price": 35.0, "currency": "GBP", "url": "https://www.cos.com/en_gbp/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "DE": { "price": 39.0, "currency": "EUR", "url": "https://www.cos.com/en_eur/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "ES": { "price": 39.0, "currency": "EUR", "url": "https://www.cos.com/es-es/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" }
+    },
+    "COS-1219425001": {
+      "KR": { "price": 245000, "currency": "KRW", "url": "https://www.cos.com/ko-kr/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "US": { "price": 175.0, "currency": "USD", "url": "https://www.cos.com/en_usd/", "inStock": true, "vatIncluded": false, "checkedAt": "2026-12-24T19:00:00Z" },
+      "JP": { "price": 22500, "currency": "JPY", "url": "https://www.cos.com/ja-jp/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "GB": { "price": 115.0, "currency": "GBP", "url": "https://www.cos.com/en_gbp/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "DE": { "price": 135.0, "currency": "EUR", "url": "https://www.cos.com/en_eur/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "ES": { "price": 135.0, "currency": "EUR", "url": "https://www.cos.com/es-es/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" }
+    },
+    "ARK-0846995001": {
+      "KR": { "price": 69000, "currency": "KRW", "url": "https://www.arket.com/ko-kr/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "US": { "price": 55.0, "currency": "USD", "url": "https://www.arket.com/en_usd/", "inStock": true, "vatIncluded": false, "checkedAt": "2026-12-24T19:00:00Z" },
+      "JP": { "price": 6900, "currency": "JPY", "url": "https://www.arket.com/ja-jp/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "GB": { "price": 35.0, "currency": "GBP", "url": "https://www.arket.com/en_gbp/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "DE": { "price": 39.0, "currency": "EUR", "url": "https://www.arket.com/en_eur/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "ES": { "price": 39.0, "currency": "EUR", "url": "https://www.arket.com/en_eur/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" }
+    },
+    "ARK-1098412002": {
+      "KR": { "price": 225000, "currency": "KRW", "url": "https://www.arket.com/ko-kr/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "US": { "price": 165.0, "currency": "USD", "url": "https://www.arket.com/en_usd/", "inStock": true, "vatIncluded": false, "checkedAt": "2026-12-24T19:00:00Z" },
+      "JP": { "price": 21900, "currency": "JPY", "url": "https://www.arket.com/ja-jp/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "GB": { "price": 99.0, "currency": "GBP", "url": "https://www.arket.com/en_gbp/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "DE": { "price": 119.0, "currency": "EUR", "url": "https://www.arket.com/en_eur/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "ES": { "price": 119.0, "currency": "EUR", "url": "https://www.arket.com/en_eur/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" }
+    },
+    "ARK-0912345003": {
+      "KR": { "price": 430000, "currency": "KRW", "url": "https://www.arket.com/ko-kr/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "US": { "price": 339.0, "currency": "USD", "url": "https://www.arket.com/en_usd/", "inStock": true, "vatIncluded": false, "checkedAt": "2026-12-24T19:00:00Z" },
+      "JP": { "price": 44900, "currency": "JPY", "url": "https://www.arket.com/ja-jp/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "GB": { "price": 219.0, "currency": "GBP", "url": "https://www.arket.com/en_gbp/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "DE": { "price": 249.0, "currency": "EUR", "url": "https://www.arket.com/en_eur/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "ES": { "price": 249.0, "currency": "EUR", "url": "https://www.arket.com/en_eur/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" }
+    },
+    "UQ-470065": {
+      "KR": { "price": 89900, "currency": "KRW", "url": "https://www.uniqlo.com/kr/ko/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "US": { "price": 79.9, "currency": "USD", "url": "https://www.uniqlo.com/us/en/", "inStock": true, "vatIncluded": false, "checkedAt": "2026-12-24T19:00:00Z" },
+      "JP": { "price": 6990, "currency": "JPY", "url": "https://www.uniqlo.com/jp/ja/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "GB": { "price": 59.9, "currency": "GBP", "url": "https://www.uniqlo.com/uk/en/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "DE": { "price": 69.9, "currency": "EUR", "url": "https://www.uniqlo.com/de/de/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "ES": { "price": 69.9, "currency": "EUR", "url": "https://www.uniqlo.com/es/es/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" }
+    },
+    "UQ-469412": {
+      "KR": { "price": 129000, "currency": "KRW", "url": "https://www.uniqlo.com/kr/ko/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "US": { "price": 99.9, "currency": "USD", "url": "https://www.uniqlo.com/us/en/", "inStock": true, "vatIncluded": false, "checkedAt": "2026-12-24T19:00:00Z" },
+      "JP": { "price": 9990, "currency": "JPY", "url": "https://www.uniqlo.com/jp/ja/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "GB": { "price": 89.9, "currency": "GBP", "url": "https://www.uniqlo.com/uk/en/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "DE": { "price": 99.9, "currency": "EUR", "url": "https://www.uniqlo.com/de/de/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "ES": { "price": 99.9, "currency": "EUR", "url": "https://www.uniqlo.com/es/es/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" }
+    },
+    "UQ-468941": {
+      "KR": { "price": 49900, "currency": "KRW", "url": "https://www.uniqlo.com/kr/ko/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "US": { "price": 49.9, "currency": "USD", "url": "https://www.uniqlo.com/us/en/", "inStock": true, "vatIncluded": false, "checkedAt": "2026-12-24T19:00:00Z" },
+      "JP": { "price": 3990, "currency": "JPY", "url": "https://www.uniqlo.com/jp/ja/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "GB": { "price": 34.9, "currency": "GBP", "url": "https://www.uniqlo.com/uk/en/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "DE": { "price": 39.9, "currency": "EUR", "url": "https://www.uniqlo.com/de/de/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "ES": { "price": 39.9, "currency": "EUR", "url": "https://www.uniqlo.com/es/es/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" }
+    },
+    "HM-1189402001": {
+      "KR": { "price": 49900, "currency": "KRW", "url": "https://www2.hm.com/ko_kr/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "US": { "price": 34.99, "currency": "USD", "url": "https://www2.hm.com/en_us/", "inStock": true, "vatIncluded": false, "checkedAt": "2026-12-24T19:00:00Z" },
+      "JP": { "price": 3999, "currency": "JPY", "url": "https://www2.hm.com/ja_jp/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "GB": { "price": 24.99, "currency": "GBP", "url": "https://www2.hm.com/en_gb/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "DE": { "price": 29.99, "currency": "EUR", "url": "https://www2.hm.com/de_de/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "ES": { "price": 29.99, "currency": "EUR", "url": "https://www2.hm.com/es_es/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" }
+    },
+    "HM-1204511002": {
+      "KR": { "price": 249000, "currency": "KRW", "url": "https://www2.hm.com/ko_kr/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "US": { "price": 169.0, "currency": "USD", "url": "https://www2.hm.com/en_us/", "inStock": true, "vatIncluded": false, "checkedAt": "2026-12-24T19:00:00Z" },
+      "JP": { "price": 24999, "currency": "JPY", "url": "https://www2.hm.com/ja_jp/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "GB": { "price": 119.0, "currency": "GBP", "url": "https://www2.hm.com/en_gb/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "DE": { "price": 139.0, "currency": "EUR", "url": "https://www2.hm.com/de_de/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "ES": { "price": 129.0, "currency": "EUR", "url": "https://www2.hm.com/es_es/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" }
+    },
+    "HM-1160288004": {
+      "KR": { "price": 39900, "currency": "KRW", "url": "https://www2.hm.com/ko_kr/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "US": { "price": 29.99, "currency": "USD", "url": "https://www2.hm.com/en_us/", "inStock": true, "vatIncluded": false, "checkedAt": "2026-12-24T19:00:00Z" },
+      "JP": { "price": 2999, "currency": "JPY", "url": "https://www2.hm.com/ja_jp/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "GB": { "price": 19.99, "currency": "GBP", "url": "https://www2.hm.com/en_gb/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "DE": { "price": 24.99, "currency": "EUR", "url": "https://www2.hm.com/de_de/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" },
+      "ES": { "price": 24.99, "currency": "EUR", "url": "https://www2.hm.com/es_es/", "inStock": true, "vatIncluded": true, "checkedAt": "2026-12-24T19:00:00Z" }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+---
+interface Props {
+  status: 'baseline' | 'duty_free' | 'duty_exceeded';
+  thresholdUsd: number | null;
+  usdPrice?: number;
+  compact?: boolean;
+}
+
+const { status, thresholdUsd, compact = false } = Astro.props;
+---
+
+{
+  status === 'baseline' && (
+    <span class="badge badge-neutral">국내 구매 기준</span>
+  )
+}
+{
+  status === 'duty_free' && (
+    <span class="badge badge-save">
+      {compact ? `면세 ($${thresholdUsd})` : `면세 가능 ($${thresholdUsd} 이하)`}
+    </span>
+  )
+}
+{
+  status === 'duty_exceeded' && (
+    <span class="badge badge-warn">
+      {compact ? `한도 초과 ($${thresholdUsd})` : `한도 초과 · 관부가세 유의 ($${thresholdUsd})`}
+    </span>
+  )
+}

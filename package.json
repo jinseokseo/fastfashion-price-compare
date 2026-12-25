@@ -1,0 +1,19 @@
+{
+  "name": "fastfashion-price-compare",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Global fast-fashion direct-purchase price comparison static site (Astro + GitHub Pages + GitHub Actions)",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "update:data": "python3 scripts/update_data.py",
+    "validate:data": "python3 scripts/update_data.py --validate-only"
+  },
+  "dependencies": {
+    "@astrojs/sitemap": "^3.7.8",
+    "astro": "^6.4.8"
+  }
+}

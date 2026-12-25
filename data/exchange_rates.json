@@ -1,0 +1,27 @@
+{
+  "baseCurrency": "KRW",
+  "updatedAt": "2026-12-25T04:00:00+09:00",
+  "updatedAtUtc": "2026-12-24T19:00:00Z",
+  "source": "mock-adapter",
+  "isMockData": true,
+  "note": "MVP 참고용 샘플 환율입니다. GitHub Actions에서 USE_LIVE_FX=true 설정 시 Frankfurter 무료 환율 API(ECB 기준)로 자동 전환됩니다.",
+  "ratesToKrw": {
+    "KRW": 1.0,
+    "USD": 1385.5,
+    "JPY": 9.18,
+    "GBP": 1762.4,
+    "EUR": 1504.2
+  },
+  "dutyFreeRules": {
+    "US": {
+      "thresholdUsd": 200,
+      "label": "미국 목록통관 면세 한도 $200",
+      "shortLabel": "미국 $200"
+    },
+    "default": {
+      "thresholdUsd": 150,
+      "label": "일반 국가(JP·GB·DE·ES 등) 목록통관 면세 한도 $150",
+      "shortLabel": "기타 $150"
+    }
+  }
+}

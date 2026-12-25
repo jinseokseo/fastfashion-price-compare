@@ -1,0 +1,184 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import BrandNav from '../../components/BrandNav.astro';
+import DutyBadge from '../../components/DutyBadge.astro';
+import {
+  brands,
+  buildBreadcrumbJsonLd,
+  formatBrandLabel,
+  formatKrw,
+  formatKstDate,
+  formatUsd,
+  getAbsoluteUrl,
+  getComparisonsByBrand,
+  priceMeta,
+  withBase,
+  type Brand,
+} from '../../lib/pricing';
+
+export function getStaticPaths() {
+  return brands.map((brand) => ({
+    params: { brand: brand.id },
+    props: { brand },
+  }));
+}
+
+interface Props {
+  brand: Brand;
+}
+
+const { brand } = Astro.props;
+const brandDisplay = formatBrandLabel(brand);
+const comparisons = getComparisonsByBrand(brand.id).sort(
+  (a, b) => b.lowestCountry.discountPercent - a.lowestCountry.discountPercent
+);
+const updatedDateKo = formatKstDate(priceMeta.updatedAt);
+
+const countryWins = new Map<string, number>();
+for (const c of comparisons) {
+  const key = `${c.lowestCountry.country.nameKo}(${c.lowestCountry.country.code})`;
+  countryWins.set(key, (countryWins.get(key) || 0) + 1);
+}
+const topMarket = [...countryWins.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '한국(KR)';
+const avgDiscount =
+  comparisons.reduce((sum, c) => sum + c.lowestCountry.discountPercent, 0) /
+  comparisons.length;
+
+const canonicalPath = `/brands/${brand.id}/`;
+const pageUrl = getAbsoluteUrl(canonicalPath, Astro.site);
+const description = `${brandDisplay} 주요 ${comparisons.length}개 SKU의 국가별 직구 가격을 원화로 환산해 비교합니다. 평균 최대 할인율 ${avgDiscount.toFixed(1)}%, 주요 최저가 국가는 ${topMarket}입니다.`;
+
+const jsonLd = [
+  buildBreadcrumbJsonLd([
+    { name: '전체 비교', url: getAbsoluteUrl('/', Astro.site) },
+    { name: brandDisplay, url: pageUrl },
+  ]),
+  {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: `${brandDisplay} 국가별 직구 가격 비교`,
+    url: pageUrl,
+    description,
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: comparisons.length,
+      itemListElement: comparisons.map((c, idx) => ({
+        '@type': 'ListItem',
+        position: idx + 1,
+        name: `${c.brand.name} ${c.product.nameKo} (${c.product.sku})`,
+        url: getAbsoluteUrl(`/products/${c.product.slug}/`, Astro.site),
+      })),
+    },
+  },
+];
+---
+
+<BaseLayout
+  title={`${brandDisplay} 직구 가격 비교 | 글로벌 패스트패션 인덱스`}
+  description={description}
+  canonicalPath={canonicalPath}
+  jsonLd={jsonLd}
+  activeNav={brand.id}
+>
+  <nav class="breadcrumb" aria-label="현재 위치">
+    <a href={withBase('/')}>전체 비교</a>
+    <span class="breadcrumb-sep" aria-hidden="true">/</span>
+    <span aria-current="page">{brandDisplay}</span>
+  </nav>
+
+  <header class="page-header">
+    <p class="eyebrow">{brand.group} · Origin: {brand.originCountry} · {comparisons.length} SKUs</p>
+    <h1>{brandDisplay} 직구 가격 비교</h1>
+    <p class="lead">{brand.summary}</p>
+  </header>
+
+  <section class="aeo-summary" aria-label="브랜드 가격 요약">
+    <span class="aeo-summary-label">AI Summary · {updatedDateKo} 기준</span>
+    <p>
+      {updatedDateKo} 기준 추적 중인 <strong>{brandDisplay}</strong>{' '}
+      {comparisons.length}개 SKU에서 가장 빈번한 최저가 국가는 <strong>{topMarket}</strong>이며,
+      한국 공홈 정가 대비 평균 최대 할인율은 <strong>{avgDiscount.toFixed(1)}%</strong>입니다.
+      각 상품명을 클릭하면 6개국 상세 비교표와 <code>Product</code> / <code>AggregateOffer</code>{' '}
+      구조화 데이터를 확인할 수 있습니다.
+    </p>
+  </section>
+
+  <BrandNav activeBrand={brand.id} />
+
+  <div class="table-wrap">
+    <table class="price-table">
+      <caption>
+        {brand.nameKo}({brand.name}) 추적 SKU 국가별 최저가 요약표 ({updatedDateKo})
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">상품명 / SKU</th>
+          <th scope="col">컬러 / 시즌</th>
+          <th scope="col" class="num">한국 공홈</th>
+          <th scope="col">최저가 국가</th>
+          <th scope="col" class="num">현지 정가 (KRW 환산)</th>
+          <th scope="col" class="num">한국 대비 절약</th>
+          <th scope="col">면세 한도</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          comparisons.map((c) => (
+            <tr>
+              <th scope="row">
+                <a
+                  href={withBase(`/products/${c.product.slug}/`)}
+                  class="product-title-link"
+                >
+                  {c.product.nameKo}
+                </a>
+                <div class="product-sub">
+                  <span>{c.product.name}</span>
+                  <span class="sku-code">{c.product.sku}</span>
+                </div>
+              </th>
+              <td>
+                <div>{c.product.color}</div>
+                <div class="text-muted" style="font-size: 0.75rem;">{c.product.season}</div>
+              </td>
+              <td class="num">{formatKrw(c.krPriceKrw)}</td>
+              <td>
+                <strong>{c.lowestCountry.country.nameKo}</strong>{' '}
+                <span class="text-muted">({c.lowestCountry.country.code})</span>
+              </td>
+              <td class="num">
+                <div>{formatKrw(c.lowestCountry.krwPrice)}</div>
+                <div class="text-muted" style="font-size: 0.75rem;">
+                  {c.lowestCountry.localFormatted}
+                </div>
+              </td>
+              <td class="num">
+                <div class="text-save">-{formatKrw(c.lowestCountry.savingsKrw)}</div>
+                <div class="text-save" style="font-size: 0.75rem;">
+                  {c.lowestCountry.discountPercent.toFixed(1)}% ↓
+                </div>
+              </td>
+              <td>
+                <DutyBadge
+                  status={c.lowestCountry.dutyStatus}
+                  thresholdUsd={c.lowestCountry.dutyThresholdUsd}
+                  compact={true}
+                />
+                <div class="text-muted" style="font-size: 0.75rem; margin-top: 0.15rem; font-family: var(--font-mono);">
+                  약 {formatUsd(c.lowestCountry.usdPrice)}
+                </div>
+              </td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <p class="footnote">
+    공식 글로벌 스토어:{' '}
+    <a href={brand.officialUrl} target="_blank" rel="noopener noreferrer nofollow">
+      {brand.officialUrl}
+    </a>
+  </p>
+</BaseLayout>

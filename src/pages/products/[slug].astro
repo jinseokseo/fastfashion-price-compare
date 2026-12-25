@@ -1,0 +1,287 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import DutyBadge from '../../components/DutyBadge.astro';
+import {
+  buildBreadcrumbJsonLd,
+  buildProductComparison,
+  buildProductJsonLd,
+  formatBrandLabel,
+  formatKrw,
+  formatSignedKrw,
+  formatUsd,
+  getAbsoluteUrl,
+  getComparisonsByBrand,
+  products,
+  withBase,
+  type Product,
+} from '../../lib/pricing';
+
+export function getStaticPaths() {
+  return products.map((product) => ({
+    params: { slug: product.slug },
+    props: { product },
+  }));
+}
+
+interface Props {
+  product: Product;
+}
+
+const { product } = Astro.props;
+const comp = buildProductComparison(product);
+const brandDisplay = formatBrandLabel(comp.brand);
+const canonicalPath = `/products/${product.slug}/`;
+const pageUrl = getAbsoluteUrl(canonicalPath, Astro.site);
+
+const related = getComparisonsByBrand(product.brandId).filter(
+  (c) => c.product.sku !== product.sku
+);
+
+const jsonLd = [
+  buildProductJsonLd(comp, pageUrl),
+  buildBreadcrumbJsonLd([
+    { name: '전체 비교', url: getAbsoluteUrl('/', Astro.site) },
+    {
+      name: brandDisplay,
+      url: getAbsoluteUrl(`/brands/${comp.brand.id}/`, Astro.site),
+    },
+    { name: `${comp.product.nameKo} (${comp.product.sku})`, url: pageUrl },
+  ]),
+];
+
+const sortedCountries = [...comp.countryPrices].sort((a, b) => a.krwPrice - b.krwPrice);
+---
+
+<BaseLayout
+  title={`${comp.brand.nameKo} ${comp.product.nameKo} (${comp.product.sku}) 국가별 직구 가격 비교`}
+  description={comp.aeoSummary}
+  canonicalPath={canonicalPath}
+  jsonLd={jsonLd}
+  activeNav={comp.brand.id}
+>
+  <nav class="breadcrumb" aria-label="현재 위치">
+    <a href={withBase('/')}>전체 비교</a>
+    <span class="breadcrumb-sep" aria-hidden="true">/</span>
+    <a href={withBase(`/brands/${comp.brand.id}/`)}>
+      {brandDisplay}
+    </a>
+    <span class="breadcrumb-sep" aria-hidden="true">/</span>
+    <span aria-current="page">{comp.product.sku}</span>
+  </nav>
+
+  <header class="page-header">
+    <p class="eyebrow">
+      {comp.brand.name} · SKU {comp.product.sku} · {comp.product.categoryKo}
+    </p>
+    <h1>{comp.product.nameKo}</h1>
+    <p class="lead">
+      {comp.product.name} — {comp.product.description}
+    </p>
+  </header>
+
+  <section class="aeo-summary" aria-label="핵심 가격 요약">
+    <span class="aeo-summary-label">핵심 요약 · AI 인용 기준 · {comp.updatedDateKo}</span>
+    <p>{comp.aeoSummary}</p>
+  </section>
+
+  <dl class="sku-meta-grid" aria-label="상품 기본 정보">
+    <div class="sku-meta-card">
+      <dt>브랜드</dt>
+      <dd>
+        {brandDisplay}
+      </dd>
+    </div>
+    <div class="sku-meta-card">
+      <dt>SKU 코드</dt>
+      <dd class="mono">{comp.product.sku}</dd>
+    </div>
+    <div class="sku-meta-card">
+      <dt>컬러 / 시즌</dt>
+      <dd>
+        {comp.product.color} · {comp.product.season}
+      </dd>
+    </div>
+    <div class="sku-meta-card">
+      <dt>한국 공홈 정가</dt>
+      <dd class="mono">{formatKrw(comp.krPriceKrw)}</dd>
+    </div>
+    <div class="sku-meta-card">
+      <dt>최저가 국가 / 환산가</dt>
+      <dd class="mono text-save">
+        {comp.lowestCountry.country.code} {formatKrw(comp.lowestCountry.krwPrice)}
+      </dd>
+    </div>
+    <div class="sku-meta-card">
+      <dt>최대 절약 금액</dt>
+      <dd class="mono text-save">
+        -{formatKrw(comp.lowestCountry.savingsKrw)} ({comp.lowestCountry.discountPercent.toFixed(1)}%)
+      </dd>
+    </div>
+  </dl>
+
+  <section aria-labelledby="country-prices-heading">
+    <h2 id="country-prices-heading">국가별 직구 가격 비교표 (6개국)</h2>
+    <div class="table-wrap">
+      <table class="price-table">
+        <caption>
+          {comp.brand.nameKo} {comp.product.nameKo} ({comp.product.sku}) · {comp.updatedDateKo}{' '}
+          기준 원화 환산 가격순 정렬
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">국가</th>
+            <th scope="col">통화</th>
+            <th scope="col" class="num">현지 정가</th>
+            <th scope="col" class="num">원화 환산가</th>
+            <th scope="col" class="num">USD 환산</th>
+            <th scope="col" class="num">한국 대비 차액</th>
+            <th scope="col" class="num">할인율</th>
+            <th scope="col">관부가세 면세 판정</th>
+            <th scope="col">공식 스토어</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            sortedCountries.map((cp) => (
+              <tr class={cp.isLowest ? 'is-lowest' : undefined}>
+                <th scope="row">
+                  <span>
+                    {cp.country.nameKo} ({cp.country.code})
+                  </span>
+                  {cp.isLowest && (
+                    <span class="badge badge-save" style="margin-left: 0.4rem;">
+                      최저가
+                    </span>
+                  )}
+                  <div class="text-muted" style="font-size: 0.75rem; font-weight: 400;">
+                    {cp.vatIncluded ? 'VAT 포함가' : 'Sales Tax 별도'}
+                  </div>
+                </th>
+                <td style="font-family: var(--font-mono);">{cp.currency}</td>
+                <td class="num">
+                  <data value={cp.localPrice}>{cp.localFormatted}</data>
+                </td>
+                <td class="num">
+                  <data value={cp.krwPrice}>
+                    <strong>{formatKrw(cp.krwPrice)}</strong>
+                  </data>
+                </td>
+                <td class="num text-muted">{formatUsd(cp.usdPrice)}</td>
+                <td
+                  class={`num ${
+                    cp.diffVsKrKrw < 0
+                      ? 'text-save'
+                      : cp.diffVsKrKrw > 0
+                        ? 'text-high'
+                        : 'text-muted'
+                  }`}
+                >
+                  {formatSignedKrw(cp.diffVsKrKrw)}
+                </td>
+                <td
+                  class={`num ${
+                    cp.discountPercent > 0
+                      ? 'text-save'
+                      : cp.discountPercent < 0
+                        ? 'text-high'
+                        : 'text-muted'
+                  }`}
+                >
+                  {cp.country.isBaseline
+                    ? '-'
+                    : cp.discountPercent >= 0
+                      ? `${cp.discountPercent.toFixed(1)}% ↓`
+                      : `${Math.abs(cp.discountPercent).toFixed(1)}% ↑`}
+                </td>
+                <td>
+                  <DutyBadge
+                    status={cp.dutyStatus}
+                    thresholdUsd={cp.dutyThresholdUsd}
+                  />
+                  {cp.dutyMarginUsd !== null && (
+                    <div
+                      class="text-muted"
+                      style="font-size: 0.72rem; margin-top: 0.2rem; font-family: var(--font-mono);"
+                    >
+                      {cp.dutyMarginUsd >= 0
+                        ? `여유 ${formatUsd(cp.dutyMarginUsd)}`
+                        : `초과 ${formatUsd(Math.abs(cp.dutyMarginUsd))}`}
+                    </div>
+                  )}
+                </td>
+                <td>
+                  <a
+                    href={cp.url}
+                    target="_blank"
+                    rel="noopener noreferrer nofollow"
+                    class="official-link"
+                  >
+                    {cp.country.code} 공홈 ↗
+                  </a>
+                </td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="footnote">
+      * 표기된 가격은 샘플/참고 기준 정가이며, 미국(US)은 주별 Sales Tax 별도입니다. 직구
+      결제 시 카드사 해외결제 수수료(약 1~1.5%), 배대지 배송비, 그리고 면세 한도 초과 시 예상
+      관부가세를 합산하여 판단하세요.
+    </p>
+  </section>
+
+  {
+    comp.lowestDutyFreeCountry &&
+      comp.lowestDutyFreeCountry.country.code !== comp.lowestCountry.country.code && (
+        <section class="info-panel" style="margin-top: 1.25rem;">
+          <h3 style="margin-top: 0;">면세 한도 내 최저가 참고</h3>
+          <p style="margin-bottom: 0;">
+            전체 최저가({comp.lowestCountry.country.nameKo})는 면세 한도를 초과합니다. 관부가세
+            없이 구매 가능한 최저가 국가는{' '}
+            <strong>
+              {comp.lowestDutyFreeCountry.country.nameKo}(
+              {comp.lowestDutyFreeCountry.localFormatted}, 약{' '}
+              {formatKrw(comp.lowestDutyFreeCountry.krwPrice)}, 면세 한도 $
+              {comp.lowestDutyFreeCountry.dutyThresholdUsd})
+            </strong>
+            입니다.
+          </p>
+        </section>
+      )
+  }
+
+  <section aria-labelledby="related-heading">
+    <h2 id="related-heading">같은 브랜드({comp.brand.nameKo}) 다른 SKU</h2>
+    <ul class="related-list">
+      {
+        related.map((item) => (
+          <li>
+            <a
+              href={withBase(`/products/${item.product.slug}/`)}
+              class="related-card"
+            >
+              <div style="font-weight: 600; margin-bottom: 0.2rem;">
+                {item.product.nameKo}
+              </div>
+              <div class="product-sub">
+                <span class="sku-code">{item.product.sku}</span>
+                <span>{item.product.color}</span>
+              </div>
+              <div style="margin-top: 0.55rem; font-family: var(--font-mono); font-size: 0.85rem;">
+                최저 {item.lowestCountry.country.code}{' '}
+                <strong class="text-save">
+                  {formatKrw(item.lowestCountry.krwPrice)}
+                </strong>{' '}
+                <span class="text-save">
+                  ({item.lowestCountry.discountPercent.toFixed(1)}% ↓)
+                </span>
+              </div>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+</BaseLayout>
