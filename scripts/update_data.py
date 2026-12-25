@@ -111,16 +111,30 @@ def validate_datasets(
 
         if sku not in items:
             raise ValueError(f"Missing price map in prices.json for SKU {sku}")
+        image_url = product.get("imageUrl")
+        image_source = product.get("imageSourceType", "none")
+        if image_url is not None:
+            if image_source not in {"official_affiliate", "user_permitted"}:
+                raise ValueError(
+                    f"SKU {sku} sets imageUrl without permitted imageSourceType ({image_source})"
+                )
+            if not str(image_url).startswith("https://"):
+                raise ValueError(f"imageUrl must use HTTPS for SKU {sku}")
         for code in REQUIRED_COUNTRIES:
             entry = items[sku].get(code)
             if not entry:
                 raise ValueError(f"Missing price entry for SKU {sku} / country {code}")
             if not isinstance(entry.get("price"), (int, float)) or entry["price"] <= 0:
                 raise ValueError(f"Invalid price for {sku} / {code}: {entry.get('price')}")
+            orig_price = entry.get("originalPrice", entry["price"])
+            if not isinstance(orig_price, (int, float)) or orig_price < entry["price"]:
+                raise ValueError(f"Invalid originalPrice for {sku} / {code}: {orig_price}")
             if entry.get("currency") not in rates:
                 raise ValueError(f"Unknown currency {entry.get('currency')} for {sku} / {code}")
             if not str(entry.get("url", "")).startswith("https://"):
                 raise ValueError(f"Official URL must use HTTPS for {sku} / {code}")
+            if entry.get("urlType", "search") not in {"product", "search"}:
+                raise ValueError(f"Invalid urlType for {sku} / {code}: {entry.get('urlType')}")
 
 
 def parse_args() -> argparse.Namespace:

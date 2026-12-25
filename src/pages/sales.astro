@@ -1,0 +1,259 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import DutyBadge from '../components/DutyBadge.astro';
+import ProductThumb from '../components/ProductThumb.astro';
+import {
+  brands,
+  buildBreadcrumbJsonLd,
+  categories,
+  formatKrw,
+  formatKstDate,
+  formatUsd,
+  getAbsoluteUrl,
+  getAllComparisons,
+  priceMeta,
+  withBase,
+} from '../lib/pricing';
+
+const saleItems = getAllComparisons()
+  .filter((c) => c.hasAnySale)
+  .sort((a, b) => b.lowestCountry.discountPercent - a.lowestCountry.discountPercent);
+
+const dutyFlipItems = saleItems.filter((c) => c.unlockedDutyFreeBySale);
+const updatedDateKo = formatKstDate(priceMeta.updatedAt);
+const pageUrl = getAbsoluteUrl('/sales/', Astro.site);
+
+const description = `${updatedDateKo} 기준 마시모두띠·COS·ARKET·유니클로·H&M 해외 공홈 세일 품목 ${saleItems.length}건을 할인율 순으로 모아 비교합니다. 세일로 면세 전환된 ${dutyFlipItems.length}개 SKU도 한눈에 확인할 수 있습니다.`;
+
+const jsonLd = [
+  buildBreadcrumbJsonLd([
+    { name: '전체 비교', url: getAbsoluteUrl('/', Astro.site) },
+    { name: '세일 특가 모아보기', url: pageUrl },
+  ]),
+  {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: '글로벌 패스트패션 해외 공홈 세일 특가 모아보기',
+    url: pageUrl,
+    description,
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: saleItems.length,
+      itemListElement: saleItems.map((c, idx) => ({
+        '@type': 'ListItem',
+        position: idx + 1,
+        name: `${c.brand.name} ${c.product.nameKo} (${c.product.lookupCode}) - 최대 ${c.maxSalePercent.toFixed(0)}% SALE`,
+        url: getAbsoluteUrl(`/products/${c.product.slug}/`, Astro.site),
+      })),
+    },
+  },
+];
+---
+
+<BaseLayout
+  title="세일 특가 모아보기 | 글로벌 패스트패션 직구 가격 비교"
+  description={description}
+  canonicalPath="/sales/"
+  jsonLd={jsonLd}
+  activeNav="sales"
+>
+  <nav class="breadcrumb" aria-label="현재 위치">
+    <a href={withBase('/')}>전체 비교</a>
+    <span class="breadcrumb-sep" aria-hidden="true">/</span>
+    <span aria-current="page">세일 특가</span>
+  </nav>
+
+  <header class="page-header">
+    <p class="eyebrow">Winter Sale · Season Off · Limited Offer</p>
+    <h1>해외 공홈 세일 특가 모아보기</h1>
+    <p class="lead">
+      5개 브랜드 중 현재 하나 이상의 해외 국가에서 할인 판매 중인 <strong>{saleItems.length}개 SKU</strong>만
+      모았습니다. 특히 정가 기준 면세 한도를 넘었지만 <strong>세일가로 면세 전환된 품목</strong>을
+      별도 배지로 강조했습니다.
+    </p>
+  </header>
+
+  <section class="aeo-summary" aria-label="세일 요약">
+    <span class="aeo-summary-label">AI Sale Summary · {updatedDateKo} 기준</span>
+    <p>
+      {updatedDateKo} 기준 전체 50개 추적 SKU 중 <strong>{saleItems.length}개</strong>가 세일 중이며,
+      <strong>{dutyFlipItems.length}개</strong>가 세일 할인 덕분에 목록통관 면세 한도(미국 $200,
+      기타 $150) 이내로 진입했습니다. 최고 절약 품목은{' '}
+      <strong>
+        {saleItems[0].brand.nameKo} {saleItems[0].product.nameKo}({saleItems[0].product.lookupCode})
+      </strong>
+      이며, {saleItems[0].lowestCountry.country.nameKo} 세일가({saleItems[0].lowestCountry.localFormatted},
+      약 {formatKrw(saleItems[0].lowestCountry.krwPrice)}) 기준 한국 공홈 대비{' '}
+      <strong>
+        {formatKrw(saleItems[0].lowestCountry.savingsKrw)} ({saleItems[0].lowestCountry.discountPercent.toFixed(1)}%)
+      </strong>{' '}
+      저렴합니다.
+    </p>
+  </section>
+
+  <div class="category-tabs" role="group" aria-label="세일 카테고리 필터">
+    <button type="button" class="cat-btn is-active" data-cat="all">
+      전체 세일 ({saleItems.length})
+    </button>
+    {
+      categories.map((cat) => {
+        const cnt = saleItems.filter((c) => c.product.category === cat.id).length;
+        return cnt > 0 ? (
+          <button type="button" class="cat-btn" data-cat={cat.id}>
+            {cat.nameKo} ({cnt})
+          </button>
+        ) : null;
+      })
+    }
+  </div>
+
+  <div class="toolbar">
+    <div class="toolbar-group">
+      <label for="sale-brand" class="sr-only">브랜드 필터</label>
+      <select id="sale-brand" class="control-select">
+        <option value="all">모든 브랜드</option>
+        {brands.map((b) => <option value={b.id}>{b.name}</option>)}
+      </select>
+      <label class="toggle-chip">
+        <input type="checkbox" id="flip-only" />
+        <span>세일로 면세 전환만 ({dutyFlipItems.length})</span>
+      </label>
+    </div>
+    <span id="sale-count" class="result-count">표시 {saleItems.length} / {saleItems.length}개</span>
+  </div>
+
+  <div class="table-wrap">
+    <table class="price-table">
+      <caption>세일 진행 중 SKU 한국 대비 절약률순 정렬 ({updatedDateKo})</caption>
+      <thead>
+        <tr>
+          <th scope="col">상품명 / 품번</th>
+          <th scope="col">카테고리</th>
+          <th scope="col">세일 국가 · 라벨</th>
+          <th scope="col" class="num">현지 정가 → 세일가</th>
+          <th scope="col" class="num">KRW 환산가</th>
+          <th scope="col" class="num">한국 대비 절약</th>
+          <th scope="col">면세 판정</th>
+          <th scope="col">바로가기</th>
+        </tr>
+      </thead>
+      <tbody id="sales-tbody">
+        {
+          saleItems.map((c) => {
+            const target = c.bestSaleCountry ?? c.lowestCountry;
+            return (
+              <tr
+                data-brand={c.brand.id}
+                data-cat={c.product.category}
+                data-flip={c.unlockedDutyFreeBySale ? '1' : '0'}
+              >
+                <th scope="row">
+                  <div class="product-cell-flex">
+                    <ProductThumb
+                      brandName={c.brand.name}
+                      categoryKo={c.product.categoryKo}
+                      color={c.product.color}
+                      colorHex={c.product.colorHex}
+                      imageUrl={c.product.imageUrl}
+                      imageSourceType={c.product.imageSourceType}
+                      size="sm"
+                    />
+                    <div>
+                      <a href={withBase(`/products/${c.product.slug}/`)} class="product-title-link">
+                        {c.product.nameKo}
+                      </a>
+                      <div class="product-sub">
+                        <span class="brand-label">{c.brand.name}</span>
+                        <span class="sku-code">{c.product.lookupCode}</span>
+                      </div>
+                    </div>
+                  </div>
+                </th>
+                <td>{c.product.categoryKo}</td>
+                <td>
+                  <span class="badge badge-sale">-{target.salePercent.toFixed(0)}%</span>
+                  <div style="font-size: 0.8rem; margin-top: 0.2rem;">
+                    <strong>{target.country.nameKo}</strong> · {target.saleLabel}
+                  </div>
+                </td>
+                <td class="num">
+                  <span class="price-orig">{target.originalLocalFormatted}</span>
+                  <strong>{target.localFormatted}</strong>
+                </td>
+                <td class="num">
+                  <div>{formatKrw(c.lowestCountry.krwPrice)}</div>
+                  <div class="text-muted" style="font-size: 0.72rem;">
+                    최저 {c.lowestCountry.country.code}
+                  </div>
+                </td>
+                <td class="num">
+                  <div class="text-save">-{formatKrw(c.lowestCountry.savingsKrw)}</div>
+                  <div class="text-save" style="font-size: 0.75rem;">
+                    {c.lowestCountry.discountPercent.toFixed(1)}% ↓
+                  </div>
+                </td>
+                <td>
+                  <DutyBadge
+                    status={c.lowestCountry.dutyStatus}
+                    thresholdUsd={c.lowestCountry.dutyThresholdUsd}
+                    unlockedBySale={c.lowestCountry.unlockedDutyFreeBySale}
+                    compact={true}
+                  />
+                  <div class="text-muted" style="font-size: 0.72rem; font-family: var(--font-mono); margin-top: 0.15rem;">
+                    약 {formatUsd(c.lowestCountry.usdPrice)}
+                  </div>
+                </td>
+                <td>
+                  <a
+                    href={target.url}
+                    target="_blank"
+                    rel="noopener noreferrer nofollow"
+                    class="official-link"
+                  >
+                    {target.urlType === 'product' ? '제품 ↗' : '검색 ↗'}
+                  </a>
+                </td>
+              </tr>
+            );
+          })
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    const brandSel = document.getElementById('sale-brand') as HTMLSelectElement | null;
+    const flipOnly = document.getElementById('flip-only') as HTMLInputElement | null;
+    const catBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('.cat-btn'));
+    const tbody = document.getElementById('sales-tbody');
+    const countEl = document.getElementById('sale-count');
+    let activeCat = 'all';
+
+    if (tbody) {
+      const rows = Array.from(tbody.querySelectorAll('tr'));
+      function render() {
+        const b = brandSel?.value || 'all';
+        const flip = Boolean(flipOnly?.checked);
+        let vis = 0;
+        for (const row of rows) {
+          const ok =
+            (b === 'all' || row.dataset.brand === b) &&
+            (activeCat === 'all' || row.dataset.cat === activeCat) &&
+            (!flip || row.dataset.flip === '1');
+          row.classList.toggle('is-hidden', !ok);
+          if (ok) vis++;
+        }
+        if (countEl) countEl.textContent = `표시 ${vis} / ${rows.length}개`;
+      }
+      catBtns.forEach((btn) =>
+        btn.addEventListener('click', () => {
+          activeCat = btn.dataset.cat || 'all';
+          catBtns.forEach((x) => x.classList.toggle('is-active', x === btn));
+          render();
+        })
+      );
+      brandSel?.addEventListener('change', render);
+      flipOnly?.addEventListener('change', render);
+    }
+  </script>
+</BaseLayout>

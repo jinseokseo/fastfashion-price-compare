@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import DutyBadge from '../../components/DutyBadge.astro';
+import ProductThumb from '../../components/ProductThumb.astro';
 import {
   buildBreadcrumbJsonLd,
   buildProductComparison,
@@ -33,9 +34,10 @@ const brandDisplay = formatBrandLabel(comp.brand);
 const canonicalPath = `/products/${product.slug}/`;
 const pageUrl = getAbsoluteUrl(canonicalPath, Astro.site);
 
-const related = getComparisonsByBrand(product.brandId).filter(
-  (c) => c.product.sku !== product.sku
-);
+const related = getComparisonsByBrand(product.brandId)
+  .filter((c) => c.product.sku !== product.sku)
+  .sort((a, b) => Number(b.hasAnySale) - Number(a.hasAnySale))
+  .slice(0, 6);
 
 const jsonLd = [
   buildProductJsonLd(comp, pageUrl),
@@ -45,7 +47,7 @@ const jsonLd = [
       name: brandDisplay,
       url: getAbsoluteUrl(`/brands/${comp.brand.id}/`, Astro.site),
     },
-    { name: `${comp.product.nameKo} (${comp.product.sku})`, url: pageUrl },
+    { name: `${comp.product.nameKo} (${comp.product.lookupCode})`, url: pageUrl },
   ]),
 ];
 
@@ -53,7 +55,7 @@ const sortedCountries = [...comp.countryPrices].sort((a, b) => a.krwPrice - b.kr
 ---
 
 <BaseLayout
-  title={`${comp.brand.nameKo} ${comp.product.nameKo} (${comp.product.sku}) 국가별 직구 가격 비교`}
+  title={`${comp.brand.nameKo} ${comp.product.nameKo} (${comp.product.lookupCode}) 국가별 직구 가격 비교`}
   description={comp.aeoSummary}
   canonicalPath={canonicalPath}
   jsonLd={jsonLd}
@@ -62,21 +64,61 @@ const sortedCountries = [...comp.countryPrices].sort((a, b) => a.krwPrice - b.kr
   <nav class="breadcrumb" aria-label="현재 위치">
     <a href={withBase('/')}>전체 비교</a>
     <span class="breadcrumb-sep" aria-hidden="true">/</span>
-    <a href={withBase(`/brands/${comp.brand.id}/`)}>
-      {brandDisplay}
-    </a>
+    <a href={withBase(`/brands/${comp.brand.id}/`)}>{brandDisplay}</a>
     <span class="breadcrumb-sep" aria-hidden="true">/</span>
-    <span aria-current="page">{comp.product.sku}</span>
+    <span aria-current="page">{comp.product.lookupCode}</span>
   </nav>
 
   <header class="page-header">
-    <p class="eyebrow">
-      {comp.brand.name} · SKU {comp.product.sku} · {comp.product.categoryKo}
-    </p>
-    <h1>{comp.product.nameKo}</h1>
-    <p class="lead">
-      {comp.product.name} — {comp.product.description}
-    </p>
+    <div class="detail-hero">
+      <ProductThumb
+        brandName={comp.brand.name}
+        categoryKo={comp.product.categoryKo}
+        color={comp.product.color}
+        colorHex={comp.product.colorHex}
+        imageUrl={comp.product.imageUrl}
+        imageSourceType={comp.product.imageSourceType}
+        imageAttribution={comp.product.imageAttribution}
+        size="lg"
+      />
+      <div class="detail-hero-body">
+        <p class="eyebrow">
+          {comp.brand.name} · {comp.product.categoryKo} · {comp.product.gender} · 품번 {comp.product.lookupCode}
+        </p>
+        <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.45rem;">
+          <h1 style="margin: 0;">{comp.product.nameKo}</h1>
+          {comp.hasAnySale && (
+            <span class="badge badge-sale">
+              최대 {comp.maxSalePercent.toFixed(0)}% SALE
+            </span>
+          )}
+          {comp.unlockedDutyFreeBySale && (
+            <span class="badge badge-duty-flip">세일로 면세 전환</span>
+          )}
+        </div>
+        <p class="lead">
+          {comp.product.name} — {comp.product.description}
+        </p>
+        <div style="margin-top: 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
+          <a
+            href={comp.lowestCountry.url}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            class="btn-primary"
+          >
+            최저가 {comp.lowestCountry.country.nameKo} ({comp.lowestCountry.country.code}){' '}
+            {comp.lowestCountry.urlType === 'product' ? '제품 바로가기 ↗' : '공홈 품번 검색 ↗'}
+          </a>
+          <a
+            href={withBase(`/lookup/?brand=${comp.brand.id}&sku=${encodeURIComponent(comp.product.lookupCode)}`)}
+            class="official-link"
+            style="height: 36px;"
+          >
+            품번 비교기에서 열기
+          </a>
+        </div>
+      </div>
+    </div>
   </header>
 
   <section class="aeo-summary" aria-label="핵심 가격 요약">
@@ -86,24 +128,38 @@ const sortedCountries = [...comp.countryPrices].sort((a, b) => a.krwPrice - b.kr
 
   <dl class="sku-meta-grid" aria-label="상품 기본 정보">
     <div class="sku-meta-card">
-      <dt>브랜드</dt>
+      <dt>브랜드 / 카테고리</dt>
       <dd>
-        {brandDisplay}
+        {brandDisplay} · {comp.product.categoryKo}
       </dd>
     </div>
     <div class="sku-meta-card">
-      <dt>SKU 코드</dt>
-      <dd class="mono">{comp.product.sku}</dd>
+      <dt>품번 / SKU 코드</dt>
+      <dd class="mono">{comp.product.lookupCode}</dd>
     </div>
     <div class="sku-meta-card">
       <dt>컬러 / 시즌</dt>
       <dd>
-        {comp.product.color} · {comp.product.season}
+        <span class="color-chip">
+          <span
+            class="color-chip-dot"
+            style={`background-color: ${comp.product.colorHex};`}
+          />
+          {comp.product.color}
+        </span>{' '}
+        · {comp.product.season}
       </dd>
     </div>
     <div class="sku-meta-card">
-      <dt>한국 공홈 정가</dt>
-      <dd class="mono">{formatKrw(comp.krPriceKrw)}</dd>
+      <dt>한국 공홈 판매가</dt>
+      <dd class="mono">
+        {comp.krIsOnSale && (
+          <span class="price-orig" style="display: inline; margin-right: 0.35rem;">
+            {formatKrw(comp.krOriginalPriceKrw)}
+          </span>
+        )}
+        {formatKrw(comp.krPriceKrw)}
+      </dd>
     </div>
     <div class="sku-meta-card">
       <dt>최저가 국가 / 환산가</dt>
@@ -112,7 +168,7 @@ const sortedCountries = [...comp.countryPrices].sort((a, b) => a.krwPrice - b.kr
       </dd>
     </div>
     <div class="sku-meta-card">
-      <dt>최대 절약 금액</dt>
+      <dt>한국 대비 절약 금액</dt>
       <dd class="mono text-save">
         -{formatKrw(comp.lowestCountry.savingsKrw)} ({comp.lowestCountry.discountPercent.toFixed(1)}%)
       </dd>
@@ -120,18 +176,18 @@ const sortedCountries = [...comp.countryPrices].sort((a, b) => a.krwPrice - b.kr
   </dl>
 
   <section aria-labelledby="country-prices-heading">
-    <h2 id="country-prices-heading">국가별 직구 가격 비교표 (6개국)</h2>
+    <h2 id="country-prices-heading">국가별 직구 가격 · 세일 비교표 (6개국)</h2>
     <div class="table-wrap">
       <table class="price-table">
         <caption>
-          {comp.brand.nameKo} {comp.product.nameKo} ({comp.product.sku}) · {comp.updatedDateKo}{' '}
+          {comp.brand.nameKo} {comp.product.nameKo} ({comp.product.lookupCode}) · {comp.updatedDateKo}{' '}
           기준 원화 환산 가격순 정렬
         </caption>
         <thead>
           <tr>
             <th scope="col">국가</th>
             <th scope="col">통화</th>
-            <th scope="col" class="num">현지 정가</th>
+            <th scope="col" class="num">현지 정가 / 판매가</th>
             <th scope="col" class="num">원화 환산가</th>
             <th scope="col" class="num">USD 환산</th>
             <th scope="col" class="num">한국 대비 차액</th>
@@ -149,17 +205,29 @@ const sortedCountries = [...comp.countryPrices].sort((a, b) => a.krwPrice - b.kr
                     {cp.country.nameKo} ({cp.country.code})
                   </span>
                   {cp.isLowest && (
-                    <span class="badge badge-save" style="margin-left: 0.4rem;">
+                    <span class="badge badge-save" style="margin-left: 0.35rem;">
                       최저가
                     </span>
                   )}
-                  <div class="text-muted" style="font-size: 0.75rem; font-weight: 400;">
+                  <div class="text-muted" style="font-size: 0.74rem; font-weight: 400;">
                     {cp.vatIncluded ? 'VAT 포함가' : 'Sales Tax 별도'}
                   </div>
                 </th>
                 <td style="font-family: var(--font-mono);">{cp.currency}</td>
                 <td class="num">
-                  <data value={cp.localPrice}>{cp.localFormatted}</data>
+                  {cp.isOnSale && (
+                    <span class="price-orig">{cp.originalLocalFormatted}</span>
+                  )}
+                  <data value={cp.localPrice}>
+                    <strong>{cp.localFormatted}</strong>
+                  </data>
+                  {cp.isOnSale && (
+                    <div style="margin-top: 0.15rem;">
+                      <span class="badge badge-sale">
+                        {cp.saleLabel} -{cp.salePercent.toFixed(0)}%
+                      </span>
+                    </div>
+                  )}
                 </td>
                 <td class="num">
                   <data value={cp.krwPrice}>
@@ -197,6 +265,7 @@ const sortedCountries = [...comp.countryPrices].sort((a, b) => a.krwPrice - b.kr
                   <DutyBadge
                     status={cp.dutyStatus}
                     thresholdUsd={cp.dutyThresholdUsd}
+                    unlockedBySale={cp.unlockedDutyFreeBySale}
                   />
                   {cp.dutyMarginUsd !== null && (
                     <div
@@ -216,8 +285,13 @@ const sortedCountries = [...comp.countryPrices].sort((a, b) => a.krwPrice - b.kr
                     rel="noopener noreferrer nofollow"
                     class="official-link"
                   >
-                    {cp.country.code} 공홈 ↗
+                    {cp.urlType === 'product' ? '제품 바로가기 ↗' : '공홈 SKU 검색 ↗'}
                   </a>
+                  {cp.urlType === 'product' && (
+                    <div style="margin-top: 0.2rem;">
+                      <span class="badge badge-url-product">검증된 상세 URL</span>
+                    </div>
+                  )}
                 </td>
               </tr>
             ))
@@ -226,9 +300,9 @@ const sortedCountries = [...comp.countryPrices].sort((a, b) => a.krwPrice - b.kr
       </table>
     </div>
     <p class="footnote">
-      * 표기된 가격은 샘플/참고 기준 정가이며, 미국(US)은 주별 Sales Tax 별도입니다. 직구
-      결제 시 카드사 해외결제 수수료(약 1~1.5%), 배대지 배송비, 그리고 면세 한도 초과 시 예상
-      관부가세를 합산하여 판단하세요.
+      * <strong>제품 바로가기</strong>는 실제 공식 상세 URL이 검증된 항목이며,{' '}
+      <strong>공홈 SKU 검색</strong>은 404 오류를 방지하기 위해 해당 국가 스토어의 품번/상품명
+      검색 결과 페이지로 직행합니다.
     </p>
   </section>
 
@@ -258,22 +332,21 @@ const sortedCountries = [...comp.countryPrices].sort((a, b) => a.krwPrice - b.kr
       {
         related.map((item) => (
           <li>
-            <a
-              href={withBase(`/products/${item.product.slug}/`)}
-              class="related-card"
-            >
-              <div style="font-weight: 600; margin-bottom: 0.2rem;">
-                {item.product.nameKo}
+            <a href={withBase(`/products/${item.product.slug}/`)} class="related-card">
+              <div style="display: flex; justify-content: space-between; gap: 0.4rem; align-items: start;">
+                <div style="font-weight: 600;">{item.product.nameKo}</div>
+                {item.hasAnySale && (
+                  <span class="badge badge-sale">-{item.maxSalePercent.toFixed(0)}%</span>
+                )}
               </div>
               <div class="product-sub">
-                <span class="sku-code">{item.product.sku}</span>
+                <span class="sku-code">{item.product.lookupCode}</span>
+                <span>{item.product.categoryKo}</span>
                 <span>{item.product.color}</span>
               </div>
-              <div style="margin-top: 0.55rem; font-family: var(--font-mono); font-size: 0.85rem;">
+              <div style="margin-top: 0.5rem; font-family: var(--font-mono); font-size: 0.85rem;">
                 최저 {item.lowestCountry.country.code}{' '}
-                <strong class="text-save">
-                  {formatKrw(item.lowestCountry.krwPrice)}
-                </strong>{' '}
+                <strong class="text-save">{formatKrw(item.lowestCountry.krwPrice)}</strong>{' '}
                 <span class="text-save">
                   ({item.lowestCountry.discountPercent.toFixed(1)}% ↓)
                 </span>

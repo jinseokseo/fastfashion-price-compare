@@ -76,6 +76,19 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
           >
             전체 비교
           </a>
+          <a
+            href={withBase('/sales/')}
+            aria-current={activeNav === 'sales' ? 'page' : undefined}
+            class="nav-highlight"
+          >
+            세일 특가
+          </a>
+          <a
+            href={withBase('/lookup/')}
+            aria-current={activeNav === 'lookup' ? 'page' : undefined}
+          >
+            품번 비교기
+          </a>
           {
             brands.map((brand) => (
               <a
@@ -90,7 +103,7 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
             href={withBase('/about/')}
             aria-current={activeNav === 'about' ? 'page' : undefined}
           >
-            계산 기준
+            기준·정책
           </a>
         </nav>
       </div>
@@ -105,7 +118,7 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
         {
           priceMeta.isMockData && (
             <span class="meta-tag">
-              MVP 샘플 데이터 (실연동 어댑터 내장)
+              MVP 샘플 50개 SKU (검증된 공홈 제품 링크 + SKU 검색 연동)
             </span>
           )
         }
@@ -124,14 +137,17 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
           <p style="margin: 0 0 0.35rem; font-weight: 600; color: var(--ink);">
             글로벌 패스트패션 직구 가격 비교 (Static SSG)
           </p>
-          <p style="margin: 0; max-width: 66ch;">
-            저작권 보호를 위해 상품 이미지를 무단 호스팅하지 않고 텍스트(브랜드명·SKU·컬러·가격)와
-            각 국가 공식 스토어 링크만 제공합니다. 실제 결제 시 카드사 환율 수수료, 해외 배송대행지
-            비용, 미국 주별 판매세(Sales Tax), 관부가세에 따라 최종 구매가가 달라질 수 있습니다.
+          <p style="margin: 0; max-width: 68ch;">
+            저작권 및 핫링킹 리스크 최소화를 위해 브랜드 상품 이미지를 무단 연결·호스팅하지 않고
+            컬러 스와치·텍스트 정보와 공식 스토어 링크(검증된 제품 상세 URL 또는 품번 검색 URL)를
+            제공합니다. 실제 결제 시 카드사 수수료, 배대지 비용, 미국 Sales Tax, 관부가세에 따라
+            최종 금액이 달라질 수 있습니다.
           </p>
         </div>
         <div class="footer-links" aria-label="푸터 링크">
-          <a href={withBase('/about/')}>계산 기준 및 면세 안내</a>
+          <a href={withBase('/sales/')}>세일 특가</a>
+          <a href={withBase('/lookup/')}>품번 비교기</a>
+          <a href={withBase('/about/')}>계산 기준·이미지 정책</a>
           <a href={withBase('/sitemap-index.xml')}>Sitemap</a>
           <a href={withBase('/robots.txt')}>robots.txt</a>
           <a href={withBase('/llms.txt')}>llms.txt</a>

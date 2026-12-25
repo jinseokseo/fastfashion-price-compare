@@ -4,6 +4,14 @@ import fxData from '../../data/exchange_rates.json';
 
 export type CountryCode = 'KR' | 'US' | 'JP' | 'GB' | 'DE' | 'ES';
 export type CurrencyCode = 'KRW' | 'USD' | 'JPY' | 'GBP' | 'EUR';
+export type UrlType = 'product' | 'search';
+export type ImageSourceType = 'none' | 'official_affiliate' | 'user_permitted';
+
+export interface Category {
+  id: string;
+  name: string;
+  nameKo: string;
+}
 
 export interface Brand {
   id: string;
@@ -11,12 +19,16 @@ export interface Brand {
   nameKo: string;
   originCountry: string;
   group: string;
+  skuExample: string;
   summary: string;
   officialUrl: string;
+  searchUrlTemplates: Record<CountryCode, string>;
+  siteDomains: Record<CountryCode, string>;
 }
 
 export interface Product {
   sku: string;
+  lookupCode: string;
   slug: string;
   brandId: string;
   brandName: string;
@@ -24,10 +36,16 @@ export interface Product {
   name: string;
   nameKo: string;
   category: string;
+  categoryEn: string;
   categoryKo: string;
+  gender: string;
   color: string;
+  colorHex: string;
   season: string;
   description: string;
+  imageUrl: string | null;
+  imageSourceType: ImageSourceType;
+  imageAttribution: string | null;
 }
 
 export interface CountryMeta {
@@ -43,8 +61,13 @@ export interface CountryMeta {
 
 export interface RawPriceEntry {
   price: number;
+  originalPrice: number;
+  isOnSale: boolean;
+  saleLabel: string | null;
   currency: CurrencyCode;
   url: string;
+  searchUrl: string;
+  urlType: UrlType;
   inStock: boolean;
   vatIncluded: boolean;
   checkedAt: string;
@@ -53,17 +76,27 @@ export interface RawPriceEntry {
 export interface ComputedCountryPrice {
   country: CountryMeta;
   localPrice: number;
+  originalLocalPrice: number;
   currency: CurrencyCode;
   localFormatted: string;
+  originalLocalFormatted: string;
+  isOnSale: boolean;
+  saleLabel: string | null;
+  salePercent: number; // local markdown % (e.g. 30.0)
   krwPrice: number;
+  originalKrwPrice: number;
   usdPrice: number;
-  diffVsKrKrw: number; // negative = cheaper than KR
-  savingsKrw: number; // positive = saved vs KR
-  discountPercent: number; // positive = cheaper % than KR
+  originalUsdPrice: number;
+  diffVsKrKrw: number; // negative = cheaper than KR current
+  savingsKrw: number; // positive = saved vs KR current
+  discountPercent: number; // positive = cheaper % than KR current
   dutyStatus: 'baseline' | 'duty_free' | 'duty_exceeded';
+  unlockedDutyFreeBySale: boolean;
   dutyThresholdUsd: number | null;
-  dutyMarginUsd: number | null; // positive = headroom left
+  dutyMarginUsd: number | null;
   url: string;
+  searchUrl: string;
+  urlType: UrlType;
   inStock: boolean;
   vatIncluded: boolean;
   checkedAt: string;
@@ -74,15 +107,23 @@ export interface ProductComparison {
   product: Product;
   brand: Brand;
   krPriceKrw: number;
+  krOriginalPriceKrw: number;
+  krIsOnSale: boolean;
   lowestCountry: ComputedCountryPrice;
   lowestDutyFreeCountry: ComputedCountryPrice | null;
   highestKrwPrice: number;
+  hasAnySale: boolean;
+  hasDirectProductUrl: boolean;
+  maxSalePercent: number;
+  bestSaleCountry: ComputedCountryPrice | null;
+  unlockedDutyFreeBySale: boolean;
   countryPrices: ComputedCountryPrice[];
   aeoSummary: string;
   updatedDateKo: string;
   updatedIso: string;
 }
 
+export const categories = productsData.categories as Category[];
 export const brands = productsData.brands as Brand[];
 export const products = productsData.products as Product[];
 export const countries = pricesData.countries as CountryMeta[];
@@ -197,13 +238,24 @@ export function buildProductComparison(product: Product): ProductComparison {
 
   const krEntry = skuEntries.KR;
   const krPriceKrw = Math.round(krEntry.price * ratesToKrw[krEntry.currency]);
+  const krOriginalPriceKrw = Math.round(
+    (krEntry.originalPrice ?? krEntry.price) * ratesToKrw[krEntry.currency]
+  );
   const usdToKrw = ratesToKrw.USD;
 
   const rawComputed: ComputedCountryPrice[] = countries.map((country) => {
     const entry = skuEntries[country.code];
     const rate = ratesToKrw[entry.currency];
+    const origLocal = entry.originalPrice ?? entry.price;
+    const isOnSale = Boolean(entry.isOnSale && entry.price < origLocal);
+    const salePercent =
+      isOnSale && origLocal > 0 ? ((origLocal - entry.price) / origLocal) * 100 : 0;
+
     const krwPrice = Math.round(entry.price * rate);
+    const originalKrwPrice = Math.round(origLocal * rate);
     const usdPrice = krwPrice / usdToKrw;
+    const originalUsdPrice = originalKrwPrice / usdToKrw;
+
     const diffVsKrKrw = krwPrice - krPriceKrw;
     const savingsKrw = krPriceKrw - krwPrice;
     const discountPercent = krPriceKrw > 0 ? (savingsKrw / krPriceKrw) * 100 : 0;
@@ -211,25 +263,37 @@ export function buildProductComparison(product: Product): ProductComparison {
     const threshold = getDutyThresholdUsd(country.code);
     let dutyStatus: ComputedCountryPrice['dutyStatus'] = 'baseline';
     let dutyMarginUsd: number | null = null;
+    let unlockedDutyFreeBySale = false;
     if (threshold !== null) {
       dutyMarginUsd = threshold - usdPrice;
       dutyStatus = usdPrice <= threshold ? 'duty_free' : 'duty_exceeded';
+      unlockedDutyFreeBySale = isOnSale && originalUsdPrice > threshold && usdPrice <= threshold;
     }
 
     return {
       country,
       localPrice: entry.price,
+      originalLocalPrice: origLocal,
       currency: entry.currency,
       localFormatted: formatLocalPrice(entry.price, entry.currency),
+      originalLocalFormatted: formatLocalPrice(origLocal, entry.currency),
+      isOnSale,
+      saleLabel: isOnSale ? entry.saleLabel || 'SALE' : null,
+      salePercent,
       krwPrice,
+      originalKrwPrice,
       usdPrice,
+      originalUsdPrice,
       diffVsKrKrw,
       savingsKrw,
       discountPercent,
       dutyStatus,
+      unlockedDutyFreeBySale,
       dutyThresholdUsd: threshold,
       dutyMarginUsd,
       url: entry.url,
+      searchUrl: entry.searchUrl || entry.url,
+      urlType: entry.urlType || 'search',
       inStock: entry.inStock,
       vatIncluded: entry.vatIncluded,
       checkedAt: entry.checkedAt,
@@ -254,28 +318,49 @@ export function buildProductComparison(product: Product): ProductComparison {
     .sort((a, b) => a.krwPrice - b.krwPrice);
   const lowestDutyFreeCountry = foreignDutyFree[0] ?? null;
 
+  const saleEntries = countryPrices
+    .filter((c) => c.isOnSale)
+    .sort((a, b) => b.salePercent - a.salePercent || a.krwPrice - b.krwPrice);
+  const bestSaleCountry = saleEntries[0] ?? null;
+  const maxSalePercent = bestSaleCountry ? bestSaleCountry.salePercent : 0;
+  const hasAnySale = saleEntries.length > 0;
+  const hasDirectProductUrl = countryPrices.some((c) => c.urlType === 'product');
+  const unlockedDutyFreeBySale = countryPrices.some((c) => c.unlockedDutyFreeBySale);
+
   const updatedDateKo = formatKstDate(pricesData.updatedAt);
   const brandLabel = formatBrandLabel(brand);
 
   let aeoSummary: string;
   if (lowestCountry.country.isBaseline) {
-    aeoSummary = `${updatedDateKo} 기준 ${brandLabel} ${product.nameKo}(SKU: ${product.sku}, 컬러: ${product.color})의 최저가 국가는 한국 공홈(${formatKrw(krPriceKrw)})입니다. 해외 직구 시 환율 및 관부가세를 고려하면 국내 구매가 유리합니다.`;
+    aeoSummary = `${updatedDateKo} 기준 ${brandLabel} ${product.nameKo}(품번: ${product.lookupCode}, SKU: ${product.sku}, 컬러: ${product.color})의 최저가 국가는 한국 공홈(${formatKrw(krPriceKrw)})입니다. 해외 직구 시 환율 및 관부가세를 고려하면 국내 구매가 유리합니다.`;
   } else {
+    const saleSentence = lowestCountry.isOnSale
+      ? `현재 ${lowestCountry.saleLabel ?? '세일'}(현지 정가 ${lowestCountry.originalLocalFormatted} 대비 ${lowestCountry.salePercent.toFixed(0)}% 할인) 적용 중입니다. `
+      : '';
     const dutySentence =
       lowestCountry.dutyStatus === 'duty_free'
-        ? `USD 환산 약 ${formatUsd(lowestCountry.usdPrice)}로 ${lowestCountry.country.nameKo} 목록통관 면세 한도($${lowestCountry.dutyThresholdUsd}) 이내여서 관부가세 부담이 없습니다.`
+        ? lowestCountry.unlockedDutyFreeBySale
+          ? `세일 덕분에 USD 환산 약 ${formatUsd(lowestCountry.usdPrice)}로 내려가 ${lowestCountry.country.nameKo} 면세 한도($${lowestCountry.dutyThresholdUsd}) 이내로 전환되었습니다.`
+          : `USD 환산 약 ${formatUsd(lowestCountry.usdPrice)}로 ${lowestCountry.country.nameKo} 목록통관 면세 한도($${lowestCountry.dutyThresholdUsd}) 이내여서 관부가세 부담이 없습니다.`
         : `단, USD 환산 약 ${formatUsd(lowestCountry.usdPrice)}로 ${lowestCountry.country.nameKo} 면세 한도($${lowestCountry.dutyThresholdUsd})를 초과하므로 예상 관부가세를 함께 비교해야 합니다.`;
     const savedText = `${formatKrw(lowestCountry.savingsKrw)} (${lowestCountry.discountPercent.toFixed(1)}%)`;
-    aeoSummary = `${updatedDateKo} 기준 ${brandLabel} ${product.nameKo}(SKU: ${product.sku}, 컬러: ${product.color})의 최저가 국가는 ${lowestCountry.country.nameKo}(${lowestCountry.country.code})이며 현지 정가 ${lowestCountry.localFormatted}(원화 환산 약 ${formatKrw(lowestCountry.krwPrice)})입니다. 한국 공홈 정가(${formatKrw(krPriceKrw)}) 대비 약 ${savedText} 저렴합니다. ${dutySentence}`;
+    aeoSummary = `${updatedDateKo} 기준 ${brandLabel} ${product.nameKo}(품번: ${product.lookupCode}, SKU: ${product.sku}, 컬러: ${product.color})의 최저가 국가는 ${lowestCountry.country.nameKo}(${lowestCountry.country.code})이며 판매가 ${lowestCountry.localFormatted}(원화 환산 약 ${formatKrw(lowestCountry.krwPrice)})입니다. ${saleSentence}한국 공홈(${formatKrw(krPriceKrw)}) 대비 약 ${savedText} 저렴합니다. ${dutySentence}`;
   }
 
   return {
     product,
     brand,
     krPriceKrw,
+    krOriginalPriceKrw,
+    krIsOnSale: Boolean(krEntry.isOnSale && krEntry.price < (krEntry.originalPrice ?? krEntry.price)),
     lowestCountry,
     lowestDutyFreeCountry,
     highestKrwPrice: maxKrw,
+    hasAnySale,
+    hasDirectProductUrl,
+    maxSalePercent,
+    bestSaleCountry,
+    unlockedDutyFreeBySale,
     countryPrices,
     aeoSummary,
     updatedDateKo,
@@ -295,6 +380,10 @@ export function getComparisonsByBrand(brandId: string): ProductComparison[] {
   return products.filter((p) => p.brandId === brandId).map(buildProductComparison);
 }
 
+export function normalizeSkuKey(input: string): string {
+  return input.toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
 export function buildProductJsonLd(comp: ProductComparison, pageUrl: string): Record<string, unknown> {
   const validUntilDate = new Date(comp.updatedIso);
   validUntilDate.setDate(validUntilDate.getDate() + 1);
@@ -305,14 +394,17 @@ export function buildProductJsonLd(comp: ProductComparison, pageUrl: string): Re
     '@type': 'Product',
     name: `${comp.brand.name} ${comp.product.name} (${comp.product.nameKo})`,
     sku: comp.product.sku,
-    mpn: comp.product.sku,
-    category: `${comp.product.categoryKo} / ${comp.product.category}`,
+    mpn: comp.product.lookupCode,
+    category: `${comp.product.categoryKo} / ${comp.product.categoryEn}`,
     color: comp.product.color,
     description: comp.aeoSummary,
     brand: {
       '@type': 'Brand',
       name: comp.brand.name,
     },
+    ...(comp.product.imageUrl && comp.product.imageSourceType !== 'none'
+      ? { image: comp.product.imageUrl }
+      : {}),
     url: pageUrl,
     offers: {
       '@type': 'AggregateOffer',
@@ -323,7 +415,7 @@ export function buildProductJsonLd(comp: ProductComparison, pageUrl: string): Re
       offerCount: comp.countryPrices.length,
       offers: comp.countryPrices.map((cp) => ({
         '@type': 'Offer',
-        name: `${comp.product.nameKo} - ${cp.country.nameKo} (${cp.country.code})`,
+        name: `${comp.product.nameKo} - ${cp.country.nameKo} (${cp.country.code})${cp.isOnSale ? ' [SALE]' : ''}`,
         url: cp.url,
         priceCurrency: 'KRW',
         price: cp.krwPrice,

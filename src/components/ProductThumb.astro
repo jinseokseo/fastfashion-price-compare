@@ -1,0 +1,68 @@
+---
+import type { ImageSourceType } from '../lib/pricing';
+
+interface Props {
+  brandName: string;
+  categoryKo: string;
+  color: string;
+  colorHex: string;
+  imageUrl?: string | null;
+  imageSourceType?: ImageSourceType;
+  imageAttribution?: string | null;
+  size?: 'sm' | 'lg';
+}
+
+const {
+  brandName,
+  categoryKo,
+  color,
+  colorHex,
+  imageUrl = null,
+  imageSourceType = 'none',
+  imageAttribution = null,
+  size = 'sm',
+} = Astro.props;
+
+const allowExternalImage =
+  Boolean(imageUrl) &&
+  (imageSourceType === 'official_affiliate' || imageSourceType === 'user_permitted');
+
+const initials = brandName
+  .split(/[\s&]+/)
+  .filter(Boolean)
+  .map((w) => w[0])
+  .join('')
+  .slice(0, 2)
+  .toUpperCase();
+---
+
+<div class={`thumb-box thumb-${size}`} title={`${brandName} · ${categoryKo} · ${color}`}>
+  {
+    allowExternalImage ? (
+      <img
+        src={imageUrl!}
+        alt={`${brandName} ${categoryKo} ${color}`}
+        loading="lazy"
+        decoding="async"
+        referrerpolicy="no-referrer"
+        class="thumb-img"
+        onerror="this.style.display='none';this.nextElementSibling.style.display='flex';"
+      />
+    ) : null
+  }
+  <div
+    class="thumb-fallback"
+    style={allowExternalImage ? 'display: none;' : undefined}
+    aria-hidden="true"
+  >
+    <span class="swatch-dot" style={`background-color: ${colorHex};`}></span>
+    <span class="thumb-initials">{initials}</span>
+    {size === 'lg' && <span class="thumb-caption">{categoryKo} · {color}</span>}
+    {size === 'lg' && !allowExternalImage && (
+      <span class="thumb-note">이미지 무저장 정책 (허가 URL 연동 슬롯)</span>
+    )}
+  </div>
+  {size === 'lg' && allowExternalImage && imageAttribution && (
+    <span class="thumb-attribution">{imageAttribution}</span>
+  )}
+</div>

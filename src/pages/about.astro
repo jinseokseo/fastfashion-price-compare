@@ -14,76 +14,124 @@ const pageUrl = getAbsoluteUrl('/about/', Astro.site);
 const jsonLd = [
   buildBreadcrumbJsonLd([
     { name: '전체 비교', url: getAbsoluteUrl('/', Astro.site) },
-    { name: '계산 기준 및 안내', url: pageUrl },
+    { name: '계산 기준 및 이미지 정책', url: pageUrl },
   ]),
 ];
 ---
 
 <BaseLayout
-  title="계산 기준 · 면세 한도 · 법적 원칙 | 글로벌 패스트패션 직구 인덱스"
-  description="글로벌 패스트패션 직구 가격 비교의 원화 환산 기준, 미국 $200 / 기타 국가 $150 관부가세 면세 한도 판정, 정적 자동화 아키텍처, 저작권 보호 원칙을 안내합니다."
+  title="계산 기준 · 이미지 URL 리스크 판단 · 법적 원칙 | 글로벌 패스트패션 직구 인덱스"
+  description="원화 환산 공식, 미국 $200 / 기타 국가 $150 면세 한도 판정, 세일가 면세 전환 계산, 그리고 상품 이미지 외부 URL 핫링킹 리스크 판단 및 opt-in 연동 정책을 안내합니다."
   canonicalPath="/about/"
   jsonLd={jsonLd}
   activeNav="about"
 >
   <header class="page-header">
-    <p class="eyebrow">Methodology · Architecture · Compliance</p>
-    <h1>계산 기준 및 서비스 원칙</h1>
+    <p class="eyebrow">Methodology · Image Risk Assessment · Compliance</p>
+    <h1>계산 기준 및 이미지 정책</h1>
     <p class="lead">
-      본 사이트는 별도 백엔드 서버나 데이터베이스 없이 GitHub 리포지토리 내 JSON 파일,
-      GitHub Actions 일일 스케줄러, Astro 정적 빌드(SSG)만으로 운영됩니다.
+      본 사이트는 별도 백엔드 서버 없이 Astro 정적 빌드(SSG) + JSON 데이터 + GitHub Actions로
+      운영됩니다. 아래에 가격/세일 계산식과 이미지 URL 핫링킹 리스크 판단 결과를 투명하게 공개합니다.
     </p>
   </header>
 
   <div class="info-grid">
     <section class="info-panel">
-      <h3>1. 원화 환산 및 할인율 공식</h3>
+      <h3>1. 원화 환산 · 세일 할인율 공식</h3>
       <p>
-        기준 업데이트일({updatedDateKo})의 환율 파일(<code>data/exchange_rates.json</code>)을
-        적용해 각 국가 현지 정가를 KRW로 환산합니다.
+        업데이트일({updatedDateKo}) 기준 환율(<code>data/exchange_rates.json</code>)로 각 국가
+        판매가를 KRW로 환산합니다.
       </p>
       <ul>
-        <li>원화 환산가 = 현지 정가 × 통화별 KRW 환율</li>
-        <li>한국 대비 차액 = 원화 환산가 - 한국 공홈 정가</li>
-        <li>할인율(%) = (한국 공홈 정가 - 원화 환산가) ÷ 한국 공홈 정가 × 100</li>
+        <li>원화 환산가 = 현지 현재가(세일가) × 통화별 KRW 환율</li>
+        <li>현지 세일률(%) = (현지 정가 - 현지 세일가) ÷ 현지 정가 × 100</li>
+        <li>한국 대비 절약률(%) = (한국 현재가 - 원화 환산가) ÷ 한국 현재가 × 100</li>
       </ul>
     </section>
 
     <section class="info-panel">
-      <h3>2. 관부가세 목록통관 면세 판정</h3>
-      <p>원화 환산가를 다시 USD 기준으로 역산해 면세 한도 초과 여부를 계산합니다.</p>
+      <h3>2. 관부가세 면세 한도 · 세일 면세 전환</h3>
       <ul>
-        <li><strong>미국(US):</strong> $200.00 이하 시 면세 가능</li>
-        <li><strong>그 외 국가(JP·GB·DE·ES):</strong> $150.00 이하 시 면세 가능</li>
+        <li><strong>미국(US):</strong> USD 환산 $200.00 이하 시 목록통관 면세</li>
+        <li><strong>그 외 국가(JP·GB·DE·ES):</strong> USD 환산 $150.00 이하 시 면세</li>
         <li>
-          실제 통관 시에는 관세청 주간 고시환율과 현지 배송비·할인 전후 물품가격이 기준이
-          되므로 경계 금액($145~$155 등)은 여유를 두고 판단해야 합니다.
+          <strong>세일로 면세 전환:</strong> 정가 기준 한도를 초과했지만 세일가로 인해 한도
+          이하로 내려간 품목은 초록색 강조 배지로 별도 표시합니다.
         </li>
       </ul>
     </section>
 
+    <section class="info-panel" style="grid-column: 1 / -1;">
+      <h3>3. 상품 사진 외부 URL(핫링킹) 리스크 판단 결과</h3>
+      <p>
+        “이미지를 직접 호스팅하지 않고 <code>&lt;img src="브랜드_이미지_URL"&gt;</code> 형태로만
+        가져올 수 있는가?”에 대한 법적·기술적 검토 결과는 아래와 같습니다.
+      </p>
+      <div class="table-wrap" style="margin-top: 0.75rem;">
+        <table class="price-table" style="min-width: 600px;">
+          <thead>
+            <tr>
+              <th scope="col">구분</th>
+              <th scope="col">리스크</th>
+              <th scope="col">상세 근거 및 판단</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">법적 / 약관 리스크</th>
+              <td><span class="badge badge-warn">중~고위험</span></td>
+              <td>
+                단순 링크와 달리 사이트 내 <code>&lt;img&gt;</code> 직접 임베드는 이용약관상
+                무단 상업 전시·트래픽 전용(핫링킹) 위반 소지가 있으며, 특히 한국 내 별도
+                유통사 CDN(<code>image.thehyundai.com</code> 등) 이미지는 권리 관계가 복잡합니다.
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">기술적 안정성</th>
+              <td><span class="badge badge-high">고위험</span></td>
+              <td>
+                Inditex(Massimo Dutti)·H&amp;M Group(COS/ARKET/H&amp;M)·UNIQLO CDN은 Referer
+                차단(403), 봇 방어(Akamai/Cloudflare), Signed URL 및 해시 경로 만료로 정적
+                사이트에서 깨진 이미지가 빈번하게 발생합니다.
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">채택한 안전한 설계</th>
+              <td><span class="badge badge-save">저위험 (권장)</span></td>
+              <td>
+                <strong>기본값:</strong> <code>imageUrl: null</code> 유지 + 컬러 HEX 스와치 및
+                타이포그래피 카드 제공(저작권 리스크 0%).<br />
+                <strong>확장 슬롯:</strong> 정식 제휴(Awin/Rakuten/Impact/CJ 어필리에이트 피드)나
+                명시적 허가 URL 확보 시에만 <code>imageSourceType: "official_affiliate"</code>로
+                활성화하며, <code>referrerpolicy="no-referrer"</code> + 오류 시 자동 폴백이 적용됩니다.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
     <section class="info-panel">
-      <h3>3. 저작권 및 서버 부하 최소화 원칙</h3>
+      <h3>4. 공홈 링크 정책 (제품 URL vs 검색 URL)</h3>
       <ul>
         <li>
-          <strong>이미지 무저장 원칙:</strong> 브랜드 공식 상품 이미지를 복제·호스팅하지 않고
-          텍스트(브랜드·상품명·SKU·컬러·가격)와 공식 링크만 노출합니다.
+          <strong>제품 바로가기 ↗:</strong> 실제 공식 제품 상세 URL이 검증된 항목(현재 COS·ARKET
+          일부 12개 링크)
         </li>
         <li>
-          <strong>MVP 어댑터 구조:</strong> 초기 버전은 크롤링 차단을 방지하기 위해 샘플
-          JSON 데이터(<code>mock-adapter</code>)로 구동되며, 실연동용 어댑터에는{' '}
-          <code>robots.txt</code> 검증과 최소 2.5초 요청 간격 제한이 구현되어 있습니다.
+          <strong>공홈 품번 검색 ↗:</strong> 추측성 URL로 인한 404 오류를 막기 위해 각 국가 공식
+          스토어의 품번/상품명 검색 결과 URL로 직행
         </li>
       </ul>
     </section>
 
     <section class="info-panel">
-      <h3>4. 자동 업데이트 파이프라인</h3>
+      <h3>5. 자동 업데이트 파이프라인</h3>
       <ul>
         <li>스케줄: 매일 <strong>04:00 KST (UTC 19:00)</strong> GitHub Actions 실행</li>
-        <li>환율 소스: <code>{exchangeRates.source}</code> (<code>USE_LIVE_FX=true</code>로 Frankfurter API 전환 가능)</li>
+        <li>환율 소스: <code>{exchangeRates.source}</code> (<code>USE_LIVE_FX=true</code> 지원)</li>
         <li>가격 소스: <code>{priceMeta.source}</code></li>
-        <li>변경 사항이 감지되면 JSON 파일 자동 커밋·푸시 후 GitHub Pages 정적 재배포</li>
+        <li><code>update_data.py</code>에서 <code>imageUrl</code> 허가 여부 및 세일가 무결성 자동 검증</li>
       </ul>
     </section>
   </div>

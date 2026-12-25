@@ -47,9 +47,17 @@ class MockPriceAdapter(PriceCollectorAdapter):
                     factor = 1.0 + (step * 0.01)
                     base_price = float(entry["price"])
                     if entry["currency"] in {"KRW", "JPY"}:
-                        entry["price"] = round(base_price * factor, -1)
+                        new_val = round(base_price * factor, -1)
                     else:
-                        entry["price"] = round(base_price * factor, 2)
+                        new_val = round(base_price * factor, 2)
+                    entry["price"] = new_val
+                    orig = float(entry.get("originalPrice", new_val))
+                    if orig < new_val:
+                        entry["originalPrice"] = new_val
+                        entry["isOnSale"] = False
+                        entry["saleLabel"] = None
+                    else:
+                        entry["isOnSale"] = new_val < orig
                 entry["checkedAt"] = now_utc
 
         return updated

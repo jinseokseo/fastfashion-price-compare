@@ -2,8 +2,10 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import BrandNav from '../components/BrandNav.astro';
 import DutyBadge from '../components/DutyBadge.astro';
+import ProductThumb from '../components/ProductThumb.astro';
 import {
   brands,
+  categories,
   countries,
   exchangeRates,
   formatBrandLabel,
@@ -17,21 +19,24 @@ import {
   withBase,
 } from '../lib/pricing';
 
-const comparisons = getAllComparisons().sort(
-  (a, b) => b.lowestCountry.discountPercent - a.lowestCountry.discountPercent
-);
+// Default sort: sale items first, then deepest KR discount %
+const comparisons = getAllComparisons().sort((a, b) => {
+  if (a.hasAnySale !== b.hasAnySale) return a.hasAnySale ? -1 : 1;
+  return b.lowestCountry.discountPercent - a.lowestCountry.discountPercent;
+});
+
+const saleComparisons = comparisons.filter((c) => c.hasAnySale);
+const dutyFlipCount = comparisons.filter((c) => c.unlockedDutyFreeBySale).length;
+const spotlightDeals = saleComparisons.slice(0, 4);
 
 const updatedDateKo = formatKstDate(priceMeta.updatedAt);
-const avgMaxDiscount =
-  comparisons.reduce((acc, c) => acc + c.lowestCountry.discountPercent, 0) /
-  comparisons.length;
 const dutyFreeBestCount = comparisons.filter(
   (c) => c.lowestCountry.dutyStatus === 'duty_free'
 ).length;
 const topDeal = comparisons[0];
 
 const pageDescription =
-  '마시모두띠, 코스(COS), 아르켓(ARKET), 유니클로, H&M 등 글로벌 패스트패션 5개 브랜드의 국가별(한국·미국·일본·영국·독일·스페인) 직구 가격을 매일 환율 반영해 비교하고 면세 한도($200/$150) 초과 여부를 안내합니다.';
+  '마시모두띠, 코스(COS), 아르켓(ARKET), 유니클로, H&M 등 5개 브랜드 50개 SKU를 카테고리별·세일 위주로 비교하고, 품번 입력 비교기와 관부가세 면세 한도(미국 $200 / 기타 $150) 판정을 제공합니다.';
 
 const siteUrl = getAbsoluteUrl('/', Astro.site);
 
@@ -43,16 +48,21 @@ const jsonLd = [
     url: siteUrl,
     inLanguage: 'ko-KR',
     description: pageDescription,
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: `${getAbsoluteUrl('/lookup/', Astro.site)}?sku={search_term_string}`,
+      'query-input': 'required name=search_term_string',
+    },
   },
   {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
-    name: '글로벌 패스트패션 브랜드별 직구 가격 비교 목록',
+    name: '글로벌 패스트패션 브랜드별 직구 가격 비교 목록 (세일 우선)',
     numberOfItems: comparisons.length,
     itemListElement: comparisons.map((c, idx) => ({
       '@type': 'ListItem',
       position: idx + 1,
-      name: `${c.brand.name} ${c.product.nameKo} (${c.product.sku})`,
+      name: `${c.brand.name} ${c.product.nameKo} (${c.product.lookupCode})`,
       url: getAbsoluteUrl(`/products/${c.product.slug}/`, Astro.site),
     })),
   },
@@ -65,23 +75,23 @@ const jsonLd = [
         name: '해외 직구 관부가세 면세 한도는 얼마인가요?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: '미국(US)발 목록통관 의류·잡화 직구는 $200 이하까지 면세되며, 일본(JP)·영국(GB)·독일(DE)·스페인(ES) 등 그 외 국가는 $150 이하까지 면세됩니다. 본 사이트는 USD 환산 금액을 기준으로 초과 여부를 배지로 표시합니다.',
+          text: '미국(US)발 목록통관 의류·잡화 직구는 $200 이하까지 면세되며, 일본(JP)·영국(GB)·독일(DE)·스페인(ES) 등 그 외 국가는 $150 이하까지 면세됩니다. 세일로 인해 정가가 면세 한도 아래로 내려온 품목은 별도 배지로 표시됩니다.',
         },
       },
       {
         '@type': 'Question',
-        name: '가격 및 환율 데이터는 얼마나 자주 업데이트되나요?',
+        name: '상품 품번을 직접 입력해서 국가별 가격을 비교할 수 있나요?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'GitHub Actions 스케줄러가 매일 04:00 KST(UTC 19:00)에 실행되어 JSON 데이터셋을 점검·갱신한 뒤 정적 사이트를 자동 재배포합니다.',
+          text: '상단 메뉴의 품번 비교기(/lookup/)에서 50개 등록 SKU의 6개국 가격을 즉시 조회하거나, 미등록 품번의 6개국 공식 스토어 검색 링크 및 환율·면세 자동 계산기를 이용할 수 있습니다.',
         },
       },
       {
         '@type': 'Question',
-        name: '상품 이미지가 없는 이유는 무엇인가요?',
+        name: '상품 사진 URL을 직접 연결하지 않는 이유는 무엇인가요?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: '브랜드 저작권 리스크를 최소화하기 위해 이미지를 무단 호스팅하지 않고, 텍스트 기반(브랜드명·상품명·SKU·컬러·가격) 시맨틱 테이블과 각 국가 공식 스토어 링크만 제공합니다.',
+          text: '무단 외부 이미지 핫링킹은 저작권·이용약관 위반 리스크와 CDN Referer 차단(403) 문제가 발생합니다. 본 사이트는 기본적으로 컬러 스와치·텍스트 카드를 표시하고, 정식 제휴·허가 URL이 확보된 경우에만 opt-in으로 이미지를 노출하도록 설계했습니다.',
         },
       },
     ],
@@ -90,78 +100,178 @@ const jsonLd = [
 ---
 
 <BaseLayout
-  title="글로벌 패스트패션 직구 가격 비교 | 마시모두띠·COS·ARKET·유니클로·H&M"
+  title="글로벌 패스트패션 직구 가격 비교 | 세일·품번 비교기·카테고리별 50개 SKU"
   description={pageDescription}
   canonicalPath="/"
   jsonLd={jsonLd}
   activeNav="home"
 >
   <header class="page-header">
-    <p class="eyebrow">Global Direct Purchase Price Index · 5 Brands · 6 Markets</p>
+    <p class="eyebrow">5 Brands · 7 Categories · 50 SKUs · 6 Markets</p>
     <h1>글로벌 패스트패션 직구 가격 비교</h1>
     <p class="lead">
-      마시모두띠, 코스(COS), 아르켓(ARKET), 유니클로, H&amp;M 주요 SKU의 국가별 현지 정가를
-      원화(KRW)로 환산해 한국 공홈 대비 차액·할인율 및 관부가세 면세 한도(미국 $200, 그 외 $150)
-      초과 여부를 한눈에 비교합니다.
+      마시모두띠, 코스(COS), 아르켓(ARKET), 유니클로, H&amp;M의 아우터·니트·상의·하의·슈즈·가방·액세서리
+      <strong>50개 SKU</strong>를 세일 위주로 비교합니다. 각 링크는 홈페이지 랜딩이 아닌
+      <strong>검증된 제품 상세 URL 또는 품번 검색 결과</strong>로 바로 연결됩니다.
     </p>
   </header>
 
   <section class="aeo-summary" aria-label="핵심 시장 요약">
     <span class="aeo-summary-label">AI Summary · {updatedDateKo} 기준</span>
     <p>
-      {updatedDateKo} 기준 추적 중인 {brands.length}개 브랜드 {comparisons.length}개 SKU 중 가장
-      큰 가격 차이를 보이는 품목은{' '}
+      {updatedDateKo} 기준 추적 중인 {brands.length}개 브랜드 {comparisons.length}개 SKU 중{' '}
+      <strong>{saleComparisons.length}개 품목이 해외 공홈에서 세일 중</strong>이며, 그중{' '}
+      <strong>{dutyFlipCount}개 품목</strong>은 세일 할인 덕분에 면세 한도(미국 $200 / 기타 $150)
+      이내로 전환되었습니다. 가장 할인 폭이 큰 품목은{' '}
       <strong>
-        {topDeal.brand.nameKo} {topDeal.product.nameKo}({topDeal.product.sku})
+        {topDeal.brand.nameKo} {topDeal.product.nameKo}({topDeal.product.lookupCode})
       </strong>
-      이며, 최저가 국가인 <strong>{topDeal.lowestCountry.country.nameKo}</strong>({topDeal.lowestCountry.localFormatted},
-      약 {formatKrw(topDeal.lowestCountry.krwPrice)})에서 한국 공홈({formatKrw(topDeal.krPriceKrw)})
-      대비 <strong>{formatKrw(topDeal.lowestCountry.savingsKrw)} ({topDeal.lowestCountry.discountPercent.toFixed(1)}%)</strong>{' '}
-      저렴합니다. 전체 {comparisons.length}개 SKU 중 {dutyFreeBestCount}개 품목이 최저가 국가
-      기준 목록통관 면세 한도($200/$150) 내에 있습니다.
+      으로, 최저가 국가인 <strong>{topDeal.lowestCountry.country.nameKo}</strong>(
+      {topDeal.lowestCountry.localFormatted}, 약 {formatKrw(topDeal.lowestCountry.krwPrice)})에서
+      한국 공홈({formatKrw(topDeal.krPriceKrw)}) 대비{' '}
+      <strong>
+        {formatKrw(topDeal.lowestCountry.savingsKrw)} ({topDeal.lowestCountry.discountPercent.toFixed(1)}%)
+      </strong>{' '}
+      저렴합니다.
     </p>
   </section>
 
+  <!-- Quick SKU Lookup Bar -->
+  <form
+    action={withBase('/lookup/')}
+    method="get"
+    class="quick-lookup-bar"
+    aria-label="품번 빠른 조회"
+  >
+    <strong style="font-size: 0.875rem; white-space: nowrap;">품번 바로 비교</strong>
+    <label for="quick-brand" class="sr-only">브랜드 선택</label>
+    <select id="quick-brand" name="brand" class="control-select">
+      <option value="">전체 브랜드</option>
+      {brands.map((b) => <option value={b.id}>{formatBrandLabel(b)}</option>)}
+    </select>
+    <label for="quick-sku" class="sr-only">품번 입력</label>
+    <input
+      id="quick-sku"
+      name="sku"
+      type="text"
+      class="control-input"
+      style="flex: 1; min-width: 190px;"
+      placeholder="품번 입력 (예: 1337707001, 6405/555, 470065)"
+    />
+    <button type="submit" class="btn-primary">6개국 비교 조회</button>
+    <a href={withBase('/sales/')} class="official-link" style="height: 36px;">
+      세일 모아보기 ({saleComparisons.length}) →
+    </a>
+  </form>
+
   <section class="stat-strip" aria-label="인덱스 주요 지표">
     <div class="stat-item">
-      <span class="stat-label">추적 브랜드 / SKU</span>
-      <span class="stat-value">{brands.length} / {comparisons.length}</span>
-      <span class="stat-sub">5개 브랜드 · 6개국 비교</span>
+      <span class="stat-label">카테고리 / SKU</span>
+      <span class="stat-value">{categories.length} / {comparisons.length}</span>
+      <span class="stat-sub">5개 브랜드 × 각 10개</span>
     </div>
     <div class="stat-item">
-      <span class="stat-label">평균 최대 할인율</span>
-      <span class="stat-value">{avgMaxDiscount.toFixed(1)}%</span>
-      <span class="stat-sub">한국 공홈 정가 대비</span>
+      <span class="stat-label">현재 세일 중인 SKU</span>
+      <span class="stat-value" style="color: #991b1b;">{saleComparisons.length}건</span>
+      <span class="stat-sub">겨울 시즌오프 · 한정특가</span>
     </div>
     <div class="stat-item">
-      <span class="stat-label">최저가 면세 가능 품목</span>
+      <span class="stat-label">세일로 면세 전환</span>
+      <span class="stat-value text-save">{dutyFlipCount}건</span>
+      <span class="stat-sub">정가 초과 → 세일 면세</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-label">최저가 면세 가능</span>
       <span class="stat-value">{dutyFreeBestCount}건</span>
-      <span class="stat-sub">미국 $200 / 기타 $150 이하</span>
+      <span class="stat-sub">USD {exchangeRates.ratesToKrw.USD.toLocaleString('ko-KR')}원 기준</span>
     </div>
-    <div class="stat-item">
-      <span class="stat-label">기준 환율 (USD / EUR / JPY)</span>
-      <span class="stat-value" style="font-size: 1rem;">
-        ₩{exchangeRates.ratesToKrw.USD.toLocaleString('ko-KR')}
-      </span>
-      <span class="stat-sub">
-        EUR ₩{exchangeRates.ratesToKrw.EUR.toLocaleString('ko-KR')} · 100JPY ₩{(exchangeRates.ratesToKrw.JPY * 100).toFixed(0)}
-      </span>
+  </section>
+
+  <!-- Sale Spotlight -->
+  <section aria-labelledby="spotlight-heading">
+    <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
+      <h2 id="spotlight-heading" style="margin-top: 0.25rem;">오늘의 세일 최저가 TOP 4</h2>
+      <a href={withBase('/sales/')} style="font-size: 0.875rem; font-weight: 600;">
+        전체 {saleComparisons.length}개 세일 품목 보기 →
+      </a>
+    </div>
+    <div class="spotlight-grid">
+      {
+        spotlightDeals.map((c) => (
+          <a href={withBase(`/products/${c.product.slug}/`)} class="spotlight-card">
+            <div class="spotlight-top">
+              <span class="brand-label">
+                {c.brand.name} · {c.product.categoryKo}
+              </span>
+              {c.lowestCountry.isOnSale && (
+                <span class="badge badge-sale">
+                  SALE -{c.lowestCountry.salePercent.toFixed(0)}%
+                </span>
+              )}
+            </div>
+            <div style="font-weight: 600; font-size: 0.96rem;">{c.product.nameKo}</div>
+            <div class="product-sub">
+              <span class="color-chip">
+                <span
+                  class="color-chip-dot"
+                  style={`background-color: ${c.product.colorHex};`}
+                />
+                {c.product.color}
+              </span>
+              <span class="sku-code">{c.product.lookupCode}</span>
+            </div>
+            <div style="margin-top: 0.35rem; font-family: var(--font-mono); font-size: 0.92rem;">
+              <strong class="text-save">
+                {c.lowestCountry.country.code} {formatKrw(c.lowestCountry.krwPrice)}
+              </strong>{' '}
+              <span class="text-save" style="font-size: 0.8rem;">
+                (한국 대비 {c.lowestCountry.discountPercent.toFixed(1)}% ↓)
+              </span>
+            </div>
+            <div>
+              <DutyBadge
+                status={c.lowestCountry.dutyStatus}
+                thresholdUsd={c.lowestCountry.dutyThresholdUsd}
+                unlockedBySale={c.lowestCountry.unlockedDutyFreeBySale}
+                compact={true}
+              />
+            </div>
+          </a>
+        ))
+      }
     </div>
   </section>
 
   <BrandNav activeBrand="all" />
 
   <section aria-labelledby="compare-table-heading">
-    <h2 id="compare-table-heading" style="margin-top: 1.5rem;">전 브랜드 SKU 최저가 비교표</h2>
+    <h2 id="compare-table-heading" style="margin-top: 1.5rem;">전 카테고리 SKU 비교표 (세일 우선)</h2>
+
+    <!-- Category filter buttons -->
+    <div class="category-tabs" role="group" aria-label="카테고리 필터">
+      <button type="button" class="cat-btn is-active" data-cat="all">
+        전체 ({comparisons.length})
+      </button>
+      {
+        categories.map((cat) => {
+          const cnt = comparisons.filter((c) => c.product.category === cat.id).length;
+          return (
+            <button type="button" class="cat-btn" data-cat={cat.id}>
+              {cat.nameKo} ({cnt})
+            </button>
+          );
+        })
+      }
+    </div>
 
     <div class="toolbar" role="search" aria-label="상품 검색 및 필터">
       <div class="toolbar-group">
-        <label for="search-input" class="sr-only">상품명, SKU, 컬러 검색</label>
+        <label for="search-input" class="sr-only">상품명, 품번, 컬러 검색</label>
         <input
           id="search-input"
           class="control-input"
           type="search"
-          placeholder="상품명, SKU, 컬러 검색 (예: COS, 캐시미어)"
+          placeholder="상품명·품번·컬러 검색 (예: 코트, 캐시미어, 470065)"
           autocomplete="off"
         />
 
@@ -175,16 +285,23 @@ const jsonLd = [
         <select id="duty-filter" class="control-select">
           <option value="all">면세 여부 전체</option>
           <option value="duty_free">최저가 면세 가능만</option>
+          <option value="duty_flip">세일로 면세 전환만</option>
           <option value="duty_exceeded">한도 초과(관부가세 유의)만</option>
         </select>
 
         <label for="sort-select" class="sr-only">정렬 기준</label>
         <select id="sort-select" class="control-select">
-          <option value="discount_desc">할인율 높은 순</option>
+          <option value="sale_first">세일 우선 · 절약률순</option>
+          <option value="sale_pct_desc">현지 세일률 높은 순</option>
+          <option value="discount_desc">한국 대비 할인율순</option>
           <option value="savings_desc">절약 금액 큰 순</option>
           <option value="lowest_asc">최저가 낮은 순</option>
-          <option value="kr_desc">한국 정가 높은 순</option>
         </select>
+
+        <label class="toggle-chip">
+          <input type="checkbox" id="sale-only-toggle" />
+          <span>세일 중만 보기</span>
+        </label>
       </div>
       <span id="result-count" class="result-count" aria-live="polite">
         표시 {comparisons.length} / {comparisons.length}개 SKU
@@ -194,17 +311,18 @@ const jsonLd = [
     <div class="table-wrap">
       <table class="price-table" id="sku-table">
         <caption>
-          {updatedDateKo} 기준 국가별 원화 환산 정가 비교 (이미지 무단 호스팅 없이 텍스트·공식 링크만 제공)
+          {updatedDateKo} 기준 5개 브랜드 50개 SKU 비교표 (컬러 스와치 + 검증된 제품/검색 직행 링크)
         </caption>
         <thead>
           <tr>
-            <th scope="col">브랜드 / 상품명 / SKU</th>
-            <th scope="col">컬러</th>
+            <th scope="col">브랜드 / 상품명 / 품번</th>
+            <th scope="col">카테고리 · 컬러</th>
             <th scope="col" class="num">한국 공홈</th>
             <th scope="col">최저가 국가</th>
-            <th scope="col" class="num">현지 정가 (KRW 환산)</th>
+            <th scope="col" class="num">판매가 (KRW 환산)</th>
             <th scope="col" class="num">한국 대비 절약</th>
             <th scope="col">면세 한도 판정</th>
+            <th scope="col">공홈 이동</th>
           </tr>
         </thead>
         <tbody id="sku-table-body">
@@ -212,42 +330,88 @@ const jsonLd = [
             comparisons.map((c) => (
               <tr
                 data-brand={c.brand.id}
+                data-cat={c.product.category}
+                data-sale={c.hasAnySale ? '1' : '0'}
+                data-salepct={c.maxSalePercent.toFixed(2)}
                 data-duty={c.lowestCountry.dutyStatus}
+                data-dutyflip={c.unlockedDutyFreeBySale ? '1' : '0'}
                 data-discount={c.lowestCountry.discountPercent.toFixed(2)}
                 data-savings={c.lowestCountry.savingsKrw}
                 data-lowest={c.lowestCountry.krwPrice}
-                data-kr={c.krPriceKrw}
-                data-search={`${c.brand.name} ${c.brand.nameKo} ${c.product.name} ${c.product.nameKo} ${c.product.sku} ${c.product.color} ${c.product.categoryKo} ${c.lowestCountry.country.nameKo}`.toLowerCase()}
+                data-search={`${c.brand.name} ${c.brand.nameKo} ${c.product.name} ${c.product.nameKo} ${c.product.sku} ${c.product.lookupCode} ${c.product.color} ${c.product.categoryKo} ${c.product.categoryEn} ${c.lowestCountry.country.nameKo}`.toLowerCase()}
               >
                 <th scope="row">
-                  <a
-                    href={withBase(`/products/${c.product.slug}/`)}
-                    class="product-title-link"
-                  >
-                    {c.product.nameKo}
-                  </a>
-                  <div class="product-sub">
-                    <span class="brand-label">{c.brand.name}</span>
-                    <span class="sku-code">{c.product.sku}</span>
-                    <span>{c.product.categoryKo}</span>
+                  <div class="product-cell-flex">
+                    <ProductThumb
+                      brandName={c.brand.name}
+                      categoryKo={c.product.categoryKo}
+                      color={c.product.color}
+                      colorHex={c.product.colorHex}
+                      imageUrl={c.product.imageUrl}
+                      imageSourceType={c.product.imageSourceType}
+                      size="sm"
+                    />
+                    <div>
+                      <a
+                        href={withBase(`/products/${c.product.slug}/`)}
+                        class="product-title-link"
+                      >
+                        {c.product.nameKo}
+                      </a>
+                      <div class="product-sub">
+                        <span class="brand-label">{c.brand.name}</span>
+                        <span class="sku-code">{c.product.lookupCode}</span>
+                        {c.hasAnySale && (
+                          <span class="badge badge-sale">
+                            SALE -{c.maxSalePercent.toFixed(0)}%
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 </th>
-                <td>{c.product.color}</td>
-                <td class="num">{formatKrw(c.krPriceKrw)}</td>
+                <td>
+                  <div style="font-size: 0.82rem; font-weight: 500;">
+                    {c.product.categoryKo}
+                  </div>
+                  <div class="product-sub">
+                    <span class="color-chip">
+                      <span
+                        class="color-chip-dot"
+                        style={`background-color: ${c.product.colorHex};`}
+                      />
+                      {c.product.color}
+                    </span>
+                  </div>
+                </td>
+                <td class="num">
+                  {c.krIsOnSale && (
+                    <span class="price-orig">{formatKrw(c.krOriginalPriceKrw)}</span>
+                  )}
+                  <span>{formatKrw(c.krPriceKrw)}</span>
+                </td>
                 <td>
                   <strong>{c.lowestCountry.country.nameKo}</strong>{' '}
                   <span class="text-muted">({c.lowestCountry.country.code})</span>
+                  {c.lowestCountry.isOnSale && (
+                    <div class="text-high" style="font-size: 0.72rem;">
+                      {c.lowestCountry.saleLabel}
+                    </div>
+                  )}
                 </td>
                 <td class="num">
                   <div>{formatKrw(c.lowestCountry.krwPrice)}</div>
+                  {c.lowestCountry.isOnSale && (
+                    <span class="price-orig">
+                      {c.lowestCountry.originalLocalFormatted}
+                    </span>
+                  )}
                   <div class="text-muted" style="font-size: 0.75rem;">
                     {c.lowestCountry.localFormatted}
                   </div>
                 </td>
                 <td class="num">
-                  <div class="text-save">
-                    -{formatKrw(c.lowestCountry.savingsKrw)}
-                  </div>
+                  <div class="text-save">-{formatKrw(c.lowestCountry.savingsKrw)}</div>
                   <div class="text-save" style="font-size: 0.75rem;">
                     {c.lowestCountry.discountPercent.toFixed(1)}% ↓
                   </div>
@@ -256,11 +420,25 @@ const jsonLd = [
                   <DutyBadge
                     status={c.lowestCountry.dutyStatus}
                     thresholdUsd={c.lowestCountry.dutyThresholdUsd}
+                    unlockedBySale={c.lowestCountry.unlockedDutyFreeBySale}
                     compact={true}
                   />
-                  <div class="text-muted" style="font-size: 0.75rem; margin-top: 0.15rem; font-family: var(--font-mono);">
+                  <div
+                    class="text-muted"
+                    style="font-size: 0.73rem; margin-top: 0.15rem; font-family: var(--font-mono);"
+                  >
                     약 {formatUsd(c.lowestCountry.usdPrice)}
                   </div>
+                </td>
+                <td>
+                  <a
+                    href={c.lowestCountry.url}
+                    target="_blank"
+                    rel="noopener noreferrer nofollow"
+                    class="official-link"
+                  >
+                    {c.lowestCountry.urlType === 'product' ? '제품 ↗' : '검색 ↗'}
+                  </a>
                 </td>
               </tr>
             ))
@@ -268,7 +446,8 @@ const jsonLd = [
         </tbody>
       </table>
       <p id="empty-state" class="empty-state" hidden>
-        검색 조건에 일치하는 SKU가 없습니다. 검색어 또는 필터를 초기화해 주세요.
+        검색 조건에 일치하는 SKU가 없습니다. 필터를 초기화하거나{' '}
+        <a href={withBase('/lookup/')}>품번 비교기</a>에서 직접 검색해 보세요.
       </p>
     </div>
   </section>
@@ -277,9 +456,7 @@ const jsonLd = [
     <h2 id="fx-heading">적용 환율 및 국가별 목록통관 면세 기준</h2>
     <div class="table-wrap">
       <table class="price-table" style="min-width: 560px;">
-        <caption>
-          {updatedDateKo} 적용 기준 환율 ({exchangeRates.source})
-        </caption>
+        <caption>{updatedDateKo} 적용 기준 환율 ({exchangeRates.source})</caption>
         <thead>
           <tr>
             <th scope="col">국가</th>
@@ -328,29 +505,28 @@ const jsonLd = [
     <h2 id="faq-heading">자주 묻는 질문 (FAQ)</h2>
     <div class="faq-list">
       <details class="faq-item">
-        <summary>해외 직구 관부가세 면세 한도는 얼마인가요?</summary>
+        <summary>공홈 이동 링크의 "제품 ↗"과 "검색 ↗" 차이는 무엇인가요?</summary>
         <p>
-          미국(US)발 목록통관 의류·잡화 직구는 물품가격 기준 <strong>$200 이하</strong>,
-          일본(JP)·영국(GB)·독일(DE)·스페인(ES) 등 그 외 국가는 <strong>$150 이하</strong>까지
-          면세됩니다. 환율 변동에 따라 관세청 고시환율 적용 시 경계선 금액($145~$155 등)은
-          주의가 필요합니다.
+          실제 공식 제품 상세 URL이 검증된 품목(COS·ARKET 일부)은 <strong>제품 ↗</strong>으로
+          상세 페이지에 바로 연결되며, 나머지 품목은 404 오류를 방지하기 위해 각 국가 공홈의
+          <strong>품번/상품명 검색 결과(검색 ↗)</strong>로 직접 이동합니다.
         </p>
       </details>
       <details class="faq-item">
-        <summary>가격 비교 데이터는 어디서 오며 얼마나 자주 갱신되나요?</summary>
+        <summary>목록에 없는 품번도 비교할 수 있나요?</summary>
         <p>
-          GitHub Actions 스케줄러가 매일 새벽 04:00 KST(UTC 19:00)에 데이터 갱신 스크립트를
-          실행해 JSON 파일(<code>data/exchange_rates.json</code>, <code>data/prices.json</code>)을
-          점검·갱신하고 GitHub Pages에 정적 빌드·배포합니다. 초기 MVP는 크롤링 차단 방지를 위해
-          샘플 데이터 + 실연동 어댑터 구조로 동작합니다.
+          상단의 <strong>품번 바로 비교</strong> 입력창 또는{' '}
+          <a href={withBase('/lookup/')}>품번 비교기</a>에서 브랜드와 품번을 입력하면 6개국 공홈
+          검색 링크와 구글 <code>site:</code> 검색 링크를 즉시 생성해 주며, 확인한 현지 가격을
+          입력하면 원화 환산·절약률·면세 한도를 바로 계산할 수 있습니다.
         </p>
       </details>
       <details class="faq-item">
-        <summary>상품 사진이 표시되지 않는 이유는 무엇인가요?</summary>
+        <summary>상품 사진을 외부 URL로 불러오지 않는 이유는 무엇인가요?</summary>
         <p>
-          각 패션 브랜드의 이미지 저작권 침해 리스크를 방지하기 위해 이미지를 저장하거나
-          재배포하지 않으며, 텍스트 정보(브랜드명·상품명·SKU·컬러·가격)와 공식 스토어 링크만
-          제공하는 미니멀 비교 UI를 채택했습니다.
+          무단 핫링킹은 저작권·이용약관 리스크와 브랜드 CDN 차단(403) 오류가 발생합니다.
+          자세한 법적·기술적 판단과 opt-in 제휴 이미지 연동 구조는{' '}
+          <a href={withBase('/about/')}>계산 기준 및 이미지 정책</a> 페이지에서 확인할 수 있습니다.
         </p>
       </details>
     </div>
@@ -361,9 +537,13 @@ const jsonLd = [
     const brandFilter = document.getElementById('brand-filter') as HTMLSelectElement | null;
     const dutyFilter = document.getElementById('duty-filter') as HTMLSelectElement | null;
     const sortSelect = document.getElementById('sort-select') as HTMLSelectElement | null;
+    const saleOnlyToggle = document.getElementById('sale-only-toggle') as HTMLInputElement | null;
+    const catButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.cat-btn'));
     const tbody = document.getElementById('sku-table-body');
     const resultCount = document.getElementById('result-count');
     const emptyState = document.getElementById('empty-state');
+
+    let selectedCat = 'all';
 
     if (tbody) {
       const rows = Array.from(tbody.querySelectorAll('tr'));
@@ -373,23 +553,31 @@ const jsonLd = [
         const query = (searchInput?.value || '').trim().toLowerCase();
         const brand = brandFilter?.value || 'all';
         const duty = dutyFilter?.value || 'all';
-        const sortBy = sortSelect?.value || 'discount_desc';
+        const sortBy = sortSelect?.value || 'sale_first';
+        const saleOnly = Boolean(saleOnlyToggle?.checked);
 
         const sorted = [...rows].sort((a, b) => {
-          const av = (key: string) => Number(a.dataset[key] || 0);
-          const bv = (key: string) => Number(b.dataset[key] || 0);
-          if (sortBy === 'savings_desc') return bv('savings') - av('savings');
-          if (sortBy === 'lowest_asc') return av('lowest') - bv('lowest');
-          if (sortBy === 'kr_desc') return bv('kr') - av('kr');
-          return bv('discount') - av('discount');
+          const num = (el: HTMLTableRowElement, k: string) => Number(el.dataset[k] || 0);
+          if (sortBy === 'sale_pct_desc') return num(b, 'salepct') - num(a, 'salepct') || num(b, 'discount') - num(a, 'discount');
+          if (sortBy === 'discount_desc') return num(b, 'discount') - num(a, 'discount');
+          if (sortBy === 'savings_desc') return num(b, 'savings') - num(a, 'savings');
+          if (sortBy === 'lowest_asc') return num(a, 'lowest') - num(b, 'lowest');
+          // default: sale_first
+          const saleDiff = num(b, 'sale') - num(a, 'sale');
+          return saleDiff !== 0 ? saleDiff : num(b, 'discount') - num(a, 'discount');
         });
 
         let visible = 0;
         for (const row of sorted) {
           const matchesQuery = !query || (row.dataset.search || '').includes(query);
           const matchesBrand = brand === 'all' || row.dataset.brand === brand;
-          const matchesDuty = duty === 'all' || row.dataset.duty === duty;
-          const show = matchesQuery && matchesBrand && matchesDuty;
+          const matchesCat = selectedCat === 'all' || row.dataset.cat === selectedCat;
+          const matchesSale = !saleOnly || row.dataset.sale === '1';
+          const matchesDuty =
+            duty === 'all' ||
+            (duty === 'duty_flip' ? row.dataset.dutyflip === '1' : row.dataset.duty === duty);
+
+          const show = matchesQuery && matchesBrand && matchesCat && matchesSale && matchesDuty;
           row.classList.toggle('is-hidden', !show);
           if (show) visible++;
           tbody!.appendChild(row);
@@ -403,10 +591,19 @@ const jsonLd = [
         }
       }
 
+      catButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectedCat = btn.dataset.cat || 'all';
+          catButtons.forEach((b) => b.classList.toggle('is-active', b === btn));
+          applyFiltersAndSort();
+        });
+      });
+
       searchInput?.addEventListener('input', applyFiltersAndSort);
       brandFilter?.addEventListener('change', applyFiltersAndSort);
       dutyFilter?.addEventListener('change', applyFiltersAndSort);
       sortSelect?.addEventListener('change', applyFiltersAndSort);
+      saleOnlyToggle?.addEventListener('change', applyFiltersAndSort);
     }
   </script>
 </BaseLayout>
