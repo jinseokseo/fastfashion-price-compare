@@ -113,6 +113,8 @@ export interface ComputedCountryPrice {
   vatIncluded: boolean;
   checkedAt: string;
   isLowest: boolean;
+  priceStatus?: string;
+  statusNote?: string;
 }
 
 export interface ProductComparison {

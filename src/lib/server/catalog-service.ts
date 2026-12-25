@@ -3,6 +3,11 @@ import seedPricesData from '../../../data/prices.json';
 import seedFxData from '../../../data/exchange_rates.json';
 import { adminDb } from './firebase-admin';
 import {
+  BRAND_RESOLVERS,
+  resolveBrandSkuLive,
+  type BrandId,
+} from './brand-resolvers';
+import {
   computeComparison,
   type Brand,
   type Category,
@@ -453,10 +458,157 @@ export async function updateSkuPrice(input: UpdateSkuPriceInput): Promise<void> 
     { updatedAt: nowKst, source: 'live-price-update' },
     { merge: true }
   );
+
+  // Also clear brand-level live cache so manual overrides are immediately visible
+  const prodSnap = await adminDb.collection('catalogProducts').doc(input.sku).get();
+  if (prodSnap.exists) {
+    const prodData = prodSnap.data() as Partial<Product>;
+    const brandId = prodData.brandId as BrandId | undefined;
+    const resolver = brandId ? BRAND_RESOLVERS[brandId] : undefined;
+    const parsed = resolver && prodData.lookupCode ? resolver.parseInput(prodData.lookupCode) : null;
+    if (brandId && parsed) {
+      batch.delete(adminDb.collection('livePriceCache').doc(`${brandId}__${parsed.canonicalSku}`));
+    }
+  }
   await batch.commit();
 
   // Bust in-memory cache immediately so SSR reflects update on the very next request
   cachedCatalog = null;
+}
+
+export async function enrichComparisonWithLive(
+  comp: ProductComparison,
+  countries: CountryMeta[],
+  fx: ExchangeRateState,
+  options: { forceRefresh?: boolean } = {}
+): Promise<ProductComparison> {
+  const brandId = comp.brand.id as BrandId;
+  const resolver = BRAND_RESOLVERS[brandId];
+  const fallbackStatus = comp.product.priceVerified ? 'manual' : 'sample';
+
+  if (!resolver?.capability.supportsServerLive) {
+    return {
+      ...comp,
+      countryPrices: comp.countryPrices.map((cp) => ({
+        ...cp,
+        priceStatus: fallbackStatus,
+      })),
+    };
+  }
+
+  const liveResult = await resolveBrandSkuLive(brandId, comp.product.lookupCode, countries, {
+    forceRefresh: options.forceRefresh,
+  });
+
+  if (!liveResult || liveResult.liveCountries === 0) {
+    return {
+      ...comp,
+      countryPrices: comp.countryPrices.map((cp) => {
+        const live = liveResult?.countries[cp.country.code];
+        return {
+          ...cp,
+          priceStatus: fallbackStatus,
+          statusNote: live?.note,
+        };
+      }),
+    };
+  }
+
+  const rawEntries = {} as Record<CountryCode, RawPriceEntry>;
+  for (const cp of comp.countryPrices) {
+    const live = liveResult.countries[cp.country.code];
+    if (live && live.status === 'live' && live.price !== null) {
+      rawEntries[cp.country.code] = {
+        price: live.price,
+        originalPrice: live.originalPrice ?? live.price,
+        isOnSale: live.isOnSale,
+        saleLabel: live.saleLabel,
+        currency: live.currency,
+        url: live.productUrl,
+        searchUrl: live.searchUrl,
+        urlType: live.urlType,
+        inStock: live.inStock !== false,
+        vatIncluded: live.vatIncluded,
+        checkedAt: live.checkedAt,
+      };
+    } else {
+      rawEntries[cp.country.code] = {
+        price: cp.localPrice,
+        originalPrice: cp.originalLocalPrice,
+        isOnSale: cp.isOnSale,
+        saleLabel: cp.saleLabel,
+        currency: cp.currency,
+        url: cp.url,
+        searchUrl: cp.searchUrl,
+        urlType: cp.urlType,
+        inStock: cp.inStock,
+        vatIncluded: cp.vatIncluded,
+        checkedAt: cp.checkedAt,
+      };
+    }
+  }
+
+  const nextProduct: Product = {
+    ...comp.product,
+    priceVerified: true,
+    priceVerifiedAt: liveResult.fetchedAt.slice(0, 10),
+  };
+
+  const recomputed = computeComparison(
+    nextProduct,
+    comp.brand,
+    rawEntries,
+    countries,
+    fx,
+    liveResult.fetchedAt
+  );
+
+  // Preserve promo flags (e.g. UNIQLO Limited-Time Offer when base === promo) and attach per-country status
+  const enrichedPrices = recomputed.countryPrices.map((cp) => {
+    const live = liveResult.countries[cp.country.code];
+    const isLive = Boolean(live && live.status === 'live' && live.price !== null);
+    const keepFlagSale = Boolean(isLive && live?.isOnSale && live?.saleLabel && !cp.isOnSale);
+    const priceStatus = isLive
+      ? liveResult.cacheHit
+        ? 'cached'
+        : 'live'
+      : fallbackStatus === 'manual'
+        ? 'manual'
+        : live?.status === 'requires_auth'
+          ? 'requires_auth'
+          : 'sample';
+    const statusNote =
+      !isLive && live?.note
+        ? fallbackStatus === 'sample'
+          ? `${live.note} (표시 가격은 참고용 샘플가)`
+          : live.note
+        : live?.note;
+
+    return {
+      ...cp,
+      isOnSale: keepFlagSale ? true : cp.isOnSale,
+      saleLabel: keepFlagSale ? live?.saleLabel || 'SALE' : cp.saleLabel,
+      priceStatus,
+      statusNote,
+    };
+  });
+
+  const lowestCountry =
+    enrichedPrices.find((c) => c.isLowest && !c.country.isBaseline) ??
+    enrichedPrices.find((c) => c.isLowest) ??
+    recomputed.lowestCountry;
+  const saleEntries = enrichedPrices
+    .filter((c) => c.isOnSale)
+    .sort((a, b) => b.salePercent - a.salePercent || a.krwPrice - b.krwPrice);
+
+  return {
+    ...recomputed,
+    countryPrices: enrichedPrices,
+    lowestCountry,
+    hasAnySale: saleEntries.length > 0,
+    bestSaleCountry: saleEntries[0] ?? null,
+    maxSalePercent: saleEntries[0]?.salePercent ?? 0,
+  };
 }
 
 export function invalidateCatalogCache() {

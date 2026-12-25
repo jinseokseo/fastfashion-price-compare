@@ -2,7 +2,11 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import DutyBadge from '../../components/DutyBadge.astro';
 import ProductThumb from '../../components/ProductThumb.astro';
-import { getLiveCatalogSnapshot, getProductHistory } from '../../lib/server/catalog-service';
+import {
+  enrichComparisonWithLive,
+  getLiveCatalogSnapshot,
+  getProductHistory,
+} from '../../lib/server/catalog-service';
 import {
   buildBreadcrumbJsonLd,
   buildProductJsonLd,
@@ -18,10 +22,39 @@ import {
 
 const snapshot = await getLiveCatalogSnapshot();
 const slug = Astro.params.slug || '';
-const comp = snapshot.comparisons.find((c) => c.product.slug === slug);
+const rawComp = snapshot.comparisons.find((c) => c.product.slug === slug);
 
-if (!comp) {
+if (!rawComp) {
   return new Response('Product not found', { status: 404 });
+}
+
+const comp = await enrichComparisonWithLive(rawComp, snapshot.countries, snapshot.fx);
+const liveCount = comp.countryPrices.filter(
+  (cp) => cp.priceStatus === 'live' || cp.priceStatus === 'cached'
+).length;
+const allLiveCached =
+  liveCount > 0 &&
+  comp.countryPrices
+    .filter((cp) => cp.priceStatus === 'live' || cp.priceStatus === 'cached')
+    .every((cp) => cp.priceStatus === 'cached');
+
+function getStatusBadge(status?: string): { label: string; className: string } {
+  switch (status) {
+    case 'live':
+      return { label: '실시간 API', className: 'badge badge-save' };
+    case 'cached':
+      return { label: '실시간 캐시', className: 'badge badge-save' };
+    case 'manual':
+      return { label: '공홈 실확인', className: 'badge badge-save' };
+    case 'requires_auth':
+      return { label: '클라이언트 ID 필요', className: 'badge badge-neutral' };
+    case 'upstream_blocked':
+      return { label: '자동접근 제한(403)', className: 'badge badge-warn' };
+    case 'unsupported_region':
+      return { label: '미입고/미지원', className: 'badge badge-neutral' };
+    default:
+      return { label: '참고용 샘플가', className: 'badge badge-warn' };
+  }
 }
 
 const history = await getProductHistory(comp.product.sku);
@@ -97,7 +130,11 @@ const savePayload = {
           {comp.unlockedDutyFreeBySale && (
             <span class="badge badge-duty-flip">세일로 면세 전환</span>
           )}
-          {comp.product.priceVerified ? (
+          {liveCount > 0 ? (
+            <span class="badge badge-save">
+              {allLiveCached ? '실시간 API 캐시' : '실시간 API 연동'} ({liveCount}/{comp.countryPrices.length}개국 · {comp.product.priceVerifiedAt || comp.updatedDateKo})
+            </span>
+          ) : comp.product.priceVerified ? (
             <span class="badge badge-save">
               공홈 실확인가 ({comp.product.priceVerifiedAt || comp.updatedDateKo})
             </span>
@@ -121,6 +158,13 @@ const savePayload = {
               : comp.lowestCountry.url.includes('google.com/search')
                 ? '구글 품번 검색 ↗'
                 : '공홈 품번 검색 ↗'}
+          </a>
+          <a
+            href={withBase(`/lookup/?brand=${encodeURIComponent(comp.brand.id)}&sku=${encodeURIComponent(comp.product.lookupCode)}`)}
+            class="official-link"
+            style="height: 36px; display: inline-flex; align-items: center;"
+          >
+            실시간 비교기 열기
           </a>
           <input
             id="target-price-input"
@@ -215,7 +259,9 @@ const savePayload = {
         </thead>
         <tbody>
           {
-            sortedCountries.map((cp) => (
+            sortedCountries.map((cp) => {
+              const statusBadge = getStatusBadge(cp.priceStatus);
+              return (
               <tr class={cp.isLowest ? 'is-lowest' : undefined}>
                 <th scope="row">
                   <span>{cp.country.nameKo} ({cp.country.code})</span>
@@ -225,17 +271,29 @@ const savePayload = {
                   {!cp.inStock && cp.urlType === 'product' && (
                     <span class="badge badge-neutral" style="margin-left: 0.35rem;">품절</span>
                   )}
-                  <div class="text-muted" style="font-size: 0.74rem; font-weight: 400;">
-                    {cp.vatIncluded ? 'VAT 포함가' : 'Sales Tax 별도'}
+                  <div style="margin-top: 0.2rem; display: flex; gap: 0.3rem; flex-wrap: wrap; align-items: center;">
+                    <span class={statusBadge.className}>{statusBadge.label}</span>
+                    <span class="text-muted" style="font-size: 0.72rem; font-weight: 400;">
+                      {cp.vatIncluded ? 'VAT 포함가' : 'Sales Tax 별도'}
+                    </span>
                   </div>
+                  {cp.statusNote && (
+                    <div class="text-muted" style="font-size: 0.7rem; font-weight: 400; margin-top: 0.15rem;">
+                      {cp.statusNote}
+                    </div>
+                  )}
                 </th>
                 <td style="font-family: var(--font-mono);">{cp.currency}</td>
                 <td class="num">
-                  {cp.isOnSale && <span class="price-orig">{cp.originalLocalFormatted}</span>}
+                  {cp.isOnSale && cp.originalLocalPrice > cp.localPrice && (
+                    <span class="price-orig">{cp.originalLocalFormatted}</span>
+                  )}
                   <data value={cp.localPrice}><strong>{cp.localFormatted}</strong></data>
                   {cp.isOnSale && (
                     <div style="margin-top: 0.15rem;">
-                      <span class="badge badge-sale">{cp.saleLabel} -{cp.salePercent.toFixed(0)}%</span>
+                      <span class="badge badge-sale">
+                        {cp.saleLabel || 'SALE'}{cp.salePercent > 0 ? ` -${cp.salePercent.toFixed(0)}%` : ''}
+                      </span>
                     </div>
                   )}
                 </td>
@@ -312,7 +370,8 @@ const savePayload = {
                   )}
                 </td>
               </tr>
-            ))
+              );
+            })
           }
         </tbody>
       </table>
