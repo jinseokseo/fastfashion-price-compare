@@ -78,7 +78,14 @@ export async function resolveBrandSkuLive(
       const snap = await cacheRef.get();
       if (snap.exists) {
         const stored = snap.data() as BrandLookupResult;
-        const ttl = stored.liveCountries > 0 ? LIVE_CACHE_TTL_MS : BLOCKED_CACHE_TTL_MS;
+        const hasTransientError = Object.values(stored.countries || {}).some(
+          (entry) => entry && entry.status === 'error'
+        );
+        const ttl = hasTransientError
+          ? 60 * 1000
+          : stored.liveCountries > 0
+            ? LIVE_CACHE_TTL_MS
+            : BLOCKED_CACHE_TTL_MS;
         if (nowMs - (stored.fetchedAtMs || 0) < ttl) {
           // Keep any richer slug/pathHint from current input while returning cached prices
           const countriesMerged = { ...stored.countries };

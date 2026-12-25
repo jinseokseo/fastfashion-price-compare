@@ -97,8 +97,11 @@ function extractSixDigit(raw: string): { code6: string; productId: string; price
   return null;
 }
 
-async function fetchJson<T>(url: string): Promise<{ httpStatus: number; data: T | null }> {
-  const res = await politeFetch(url, 'application/json');
+async function fetchJson<T>(
+  url: string,
+  timeoutMs = 10000
+): Promise<{ httpStatus: number; data: T | null }> {
+  const res = await politeFetch(url, 'application/json', timeoutMs);
   if (!res.ok) return { httpStatus: res.status, data: null };
   const data = (await res.json()) as T;
   return { httpStatus: res.status, data };
@@ -181,10 +184,12 @@ export class UniqloResolver implements BrandResolver {
     const baseApi = `https://www.uniqlo.com/${cfg.region}/api/commerce/v5/${cfg.lang}`;
     let [productId, priceGroup] = (parsed.slugHint || `E${parsed.canonicalSku}-000/00`).split('/');
     priceGroup = priceGroup || '00';
+    const startedAt = Date.now();
 
     try {
       let detResp = await fetchJson<UniqloV5DetailsResponse>(
-        `${baseApi}/products/${encodeURIComponent(productId)}/price-groups/${encodeURIComponent(priceGroup)}/details`
+        `${baseApi}/products/${encodeURIComponent(productId)}/price-groups/${encodeURIComponent(priceGroup)}/details`,
+        8500
       );
 
       // Fallback: search by 6-digit code to catch cross-season re-numbered IDs (e.g., 486074 -> E450543-000)
@@ -209,14 +214,16 @@ export class UniqloResolver implements BrandResolver {
 
       if (!detResp.data || detResp.data.status !== 'ok' || !detResp.data.result) {
         const srResp = await fetchJson<UniqloV5SearchResponse>(
-          `${baseApi}/products?q=${encodeURIComponent(parsed.canonicalSku)}&limit=3`
+          `${baseApi}/products?q=${encodeURIComponent(parsed.canonicalSku)}&limit=3`,
+          6000
         );
         const hit = srResp.data?.result?.items?.[0];
         if (hit?.productId) {
           productId = hit.productId;
           priceGroup = hit.priceGroup || '00';
           detResp = await fetchJson<UniqloV5DetailsResponse>(
-            `${baseApi}/products/${encodeURIComponent(productId)}/price-groups/${encodeURIComponent(priceGroup)}/details`
+            `${baseApi}/products/${encodeURIComponent(productId)}/price-groups/${encodeURIComponent(priceGroup)}/details`,
+            8500
           );
         }
       }
@@ -261,10 +268,12 @@ export class UniqloResolver implements BrandResolver {
       // Parallel fetch for promo flags & real stock status
       const [l2Resp, stockResp] = await Promise.all([
         fetchJson<UniqloV5L2Response>(
-          `${baseApi}/products/${encodeURIComponent(productId)}/price-groups/${encodeURIComponent(priceGroup)}`
+          `${baseApi}/products/${encodeURIComponent(productId)}/price-groups/${encodeURIComponent(priceGroup)}`,
+          6000
         ).catch(() => ({ httpStatus: 0, data: null })),
         fetchJson<UniqloV5StockResponse>(
-          `${baseApi}/products/${encodeURIComponent(productId)}/price-groups/${encodeURIComponent(priceGroup)}/stock`
+          `${baseApi}/products/${encodeURIComponent(productId)}/price-groups/${encodeURIComponent(priceGroup)}/stock`,
+          6000
         ).catch(() => ({ httpStatus: 0, data: null })),
       ]);
 
@@ -325,6 +334,15 @@ export class UniqloResolver implements BrandResolver {
               : '실시간 API 조회 완료',
       };
     } catch (err) {
+      const elapsed = Date.now() - startedAt;
+      const isTimeout = err instanceof Error && (err.name === 'AbortError' || /abort/i.test(err.message));
+      const causeStr =
+        err instanceof Error && 'cause' in err && err.cause ? ` | cause=${String(err.cause)}` : '';
+      console.warn(
+        `[UNIQLO ${country.code}] ${productId}/${priceGroup} error after ${elapsed}ms: ${
+          err instanceof Error ? `${err.name}: ${err.message}` : String(err)
+        }${causeStr}`
+      );
       return {
         countryCode: country.code,
         currency: country.currency,
@@ -339,7 +357,11 @@ export class UniqloResolver implements BrandResolver {
         searchUrl: baseLink.searchUrl,
         urlType: 'product',
         checkedAt: nowIso,
-        note: err instanceof Error ? `조회 오류: ${err.message}` : '실시간 조회 실패',
+        note: isTimeout
+          ? '공홈 API 응답 지연/제한(타임아웃) — 우측 상품 링크에서 직접 확인하세요.'
+          : err instanceof Error
+            ? `조회 오류: ${err.message}`
+            : '실시간 조회 실패',
       };
     }
   }
