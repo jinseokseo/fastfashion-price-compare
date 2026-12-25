@@ -97,6 +97,13 @@ const savePayload = {
           {comp.unlockedDutyFreeBySale && (
             <span class="badge badge-duty-flip">세일로 면세 전환</span>
           )}
+          {comp.product.priceVerified ? (
+            <span class="badge badge-save">
+              공홈 실확인가 ({comp.product.priceVerifiedAt || comp.updatedDateKo})
+            </span>
+          ) : (
+            <span class="badge badge-warn">초기 참고용 샘플가 · 공홈에서 실가 확인 필요</span>
+          )}
         </div>
         <p class="lead">
           {comp.product.name} — {comp.product.description}
@@ -214,6 +221,9 @@ const savePayload = {
                   <span>{cp.country.nameKo} ({cp.country.code})</span>
                   {cp.isLowest && (
                     <span class="badge badge-save" style="margin-left: 0.35rem;">최저가</span>
+                  )}
+                  {!cp.inStock && cp.urlType === 'product' && (
+                    <span class="badge badge-neutral" style="margin-left: 0.35rem;">품절</span>
                   )}
                   <div class="text-muted" style="font-size: 0.74rem; font-weight: 400;">
                     {cp.vatIncluded ? 'VAT 포함가' : 'Sales Tax 별도'}

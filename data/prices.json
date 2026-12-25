@@ -149,21 +149,21 @@
     },
     "MD-06420759": {
       "KR": {
-        "price": 399000,
-        "originalPrice": 399000,
-        "isOnSale": false,
-        "saleLabel": null,
+        "price": 289000,
+        "originalPrice": 569000,
+        "isOnSale": true,
+        "saleLabel": "세일 (직전 ₩341,400 -15%)",
         "currency": "KRW",
         "url": "https://www.massimodutti.com/kr/wool-blend-coat-l06420759",
         "searchUrl": "https://www.google.com/search?q=site%3Amassimodutti.com%2Fkr%20%226420%2F759%22",
         "urlType": "product",
-        "inStock": true,
+        "inStock": false,
         "vatIncluded": true,
-        "checkedAt": "2026-12-25T06:30:00Z"
+        "checkedAt": "2026-12-25T06:42:00Z"
       },
       "US": {
-        "price": 349.0,
-        "originalPrice": 349.0,
+        "price": 590.0,
+        "originalPrice": 590.0,
         "isOnSale": false,
         "saleLabel": null,
         "currency": "USD",
@@ -172,7 +172,7 @@
         "urlType": "product",
         "inStock": true,
         "vatIncluded": false,
-        "checkedAt": "2026-12-25T06:30:00Z"
+        "checkedAt": "2026-12-25T06:42:00Z"
       },
       "JP": {
         "price": 41990,
@@ -185,46 +185,46 @@
         "urlType": "search",
         "inStock": false,
         "vatIncluded": true,
-        "checkedAt": "2026-12-25T06:30:00Z"
+        "checkedAt": "2026-12-25T06:42:00Z"
       },
       "GB": {
-        "price": 183.2,
-        "originalPrice": 229.0,
-        "isOnSale": true,
-        "saleLabel": "Winter Sale",
+        "price": 300.0,
+        "originalPrice": 300.0,
+        "isOnSale": false,
+        "saleLabel": null,
         "currency": "GBP",
         "url": "https://www.massimodutti.com/gb/wool-blend-coat-l06420759",
         "searchUrl": "https://www.google.com/search?q=site%3Amassimodutti.com%2Fgb%20%226420%2F759%22",
         "urlType": "product",
         "inStock": true,
         "vatIncluded": true,
-        "checkedAt": "2026-12-25T06:30:00Z"
+        "checkedAt": "2026-12-25T06:42:00Z"
       },
       "DE": {
-        "price": 199.2,
-        "originalPrice": 249.0,
-        "isOnSale": true,
-        "saleLabel": "Winter Sale",
+        "price": 320.0,
+        "originalPrice": 320.0,
+        "isOnSale": false,
+        "saleLabel": null,
         "currency": "EUR",
-        "url": "https://www.massimodutti.com/de/wool-blend-coat-l06420759",
+        "url": "https://www.massimodutti.com/de/mantel-aus-wolle-l06420759",
         "searchUrl": "https://www.google.com/search?q=site%3Amassimodutti.com%2Fde%20%226420%2F759%22",
         "urlType": "product",
         "inStock": true,
         "vatIncluded": true,
-        "checkedAt": "2026-12-25T06:30:00Z"
+        "checkedAt": "2026-12-25T06:42:00Z"
       },
       "ES": {
-        "price": 139.3,
-        "originalPrice": 199.0,
-        "isOnSale": true,
-        "saleLabel": "Winter Sale",
+        "price": 249.0,
+        "originalPrice": 249.0,
+        "isOnSale": false,
+        "saleLabel": null,
         "currency": "EUR",
         "url": "https://www.massimodutti.com/es/en/wool-blend-coat-l06420759",
         "searchUrl": "https://www.google.com/search?q=site%3Amassimodutti.com%2Fes%20%226420%2F759%22",
         "urlType": "product",
         "inStock": true,
         "vatIncluded": true,
-        "checkedAt": "2026-12-25T06:30:00Z"
+        "checkedAt": "2026-12-25T06:42:00Z"
       }
     },
     "MD-02628352": {

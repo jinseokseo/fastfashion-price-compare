@@ -71,7 +71,7 @@ function getFallbackFxState(): ExchangeRateState {
   };
 }
 
-const CATALOG_SCHEMA_VERSION = '4.0.0';
+const CATALOG_SCHEMA_VERSION = '4.1.0';
 
 async function ensureDatabaseSeeded(): Promise<void> {
   if (seedPromise) return seedPromise;

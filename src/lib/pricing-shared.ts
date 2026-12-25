@@ -39,6 +39,8 @@ export interface Product {
   colorHex: string;
   season: string;
   description: string;
+  priceVerified?: boolean;
+  priceVerifiedAt?: string;
   imageUrl: string | null;
   imageSourceType: ImageSourceType;
   imageAttribution: string | null;
