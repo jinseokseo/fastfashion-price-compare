@@ -116,14 +116,13 @@ const jsonLd = [
     </section>
 
     <section class="info-panel">
-      <h3>4. 공홈 링크 정책 (제품 URL vs 검색 URL)</h3>
+      <h3>4. 공홈 링크 정책 (상세 URL vs 폴백 검색)</h3>
       <ul>
         <li>
-          <strong>제품 바로가기 ↗:</strong> 실제 공식 제품 상세 URL이 검증된 항목
+          <strong>제품 바로가기 ↗:</strong> 실제 공식 상품 상세 URL 패턴이 검증된 항목으로 직행합니다. (홈페이지 <code>/?q=</code> 우회 링크 제거)
         </li>
         <li>
-          <strong>공홈 품번 검색 ↗:</strong> 추측성 URL로 인한 404 오류를 막기 위해 각 국가 공식
-          스토어의 품번/상품명 검색 결과 URL로 직행
+          <strong>구글 검색 ↗ / 공홈 검색 ↗:</strong> 미입고 또는 별도 플랫폼 구조로 상세 URL이 미확인된 로케일만 깨진 404·랜딩 리다이렉트 대신 정확한 품번 검색 결과로 연결합니다.
         </li>
       </ul>
     </section>

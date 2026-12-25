@@ -90,14 +90,22 @@ export const GET: APIRoute = async ({ url }) => {
     brandId: b.id,
     brandName: b.name,
     brandNameKo: b.nameKo,
-    links: snapshot.countries.map((c) => ({
-      code: c.code,
-      nameKo: c.nameKo,
-      storeSearchUrl: b.searchUrlTemplates[c.code].replace('{query}', enc),
-      googleSearchUrl: `https://www.google.com/search?q=${encodeURIComponent(
-        `site:${b.siteDomains[c.code]} "${rawSku}"`
-      )}`,
-    })),
+    links: snapshot.countries.map((c) => {
+      const tpl = b.searchUrlTemplates[c.code];
+      const hasQuery = tpl.includes('{query}');
+      const isGoogle = tpl.includes('google.com/search');
+      const resolvedUrl = hasQuery ? tpl.replace('{query}', enc) : tpl;
+      const linkKind = isGoogle ? 'google' : hasQuery ? 'store_search' : 'category';
+      return {
+        code: c.code,
+        nameKo: c.nameKo,
+        storeSearchUrl: resolvedUrl,
+        linkKind,
+        googleSearchUrl: `https://www.google.com/search?q=${encodeURIComponent(
+          `site:${b.siteDomains[c.code]} "${rawSku}"`
+        )}`,
+      };
+    }),
   }));
 
   return new Response(

@@ -71,71 +71,108 @@ function getFallbackFxState(): ExchangeRateState {
   };
 }
 
+const CATALOG_SCHEMA_VERSION = '4.0.0';
+
 async function ensureDatabaseSeeded(): Promise<void> {
   if (seedPromise) return seedPromise;
   seedPromise = (async () => {
     const metaRef = adminDb.collection('systemConfig').doc('catalogMeta');
     const metaSnap = await metaRef.get();
-    if (metaSnap.exists && metaSnap.data()?.seeded === true) {
+    const isInitialSeed = !metaSnap.exists || metaSnap.data()?.seeded !== true;
+    if (!isInitialSeed && metaSnap.data()?.schemaVersion === CATALOG_SCHEMA_VERSION) {
       return;
     }
 
     const nowUtc = new Date().toISOString();
     const nowKst = formatKstIso(new Date());
 
-    // Batch write products + prices (<= 400 ops per batch)
-    const batch1 = adminDb.batch();
     const products = seedProductsData.products as Product[];
     const items = seedPricesData.items as Record<string, Record<CountryCode, RawPriceEntry>>;
+    const validSkuSet = new Set(products.map((p) => p.sku));
 
-    for (const product of products) {
-      batch1.set(adminDb.collection('catalogProducts').doc(product.sku), product);
-    }
-    for (const [sku, countryMap] of Object.entries(items)) {
-      batch1.set(adminDb.collection('catalogPrices').doc(sku), {
-        sku,
-        updatedAt: nowKst,
-        updatedAtUtc: nowUtc,
-        countries: countryMap,
-      });
-    }
-    batch1.set(
-      metaRef,
-      {
-        seeded: true,
-        schemaVersion: '3.0.0',
-        updatedAt: nowKst,
-        source: 'initial-catalog-seed',
-        productCount: products.length,
-      },
-      { merge: true }
-    );
-    await batch1.commit();
-
-    // Seed initial history snapshots for lowest/sale countries (keep writes compact on free tier)
-    const histBatch = adminDb.batch();
-    let count = 0;
-    for (const [sku, countryMap] of Object.entries(items)) {
-      for (const [cc, entry] of Object.entries(countryMap)) {
-        if (count >= 100) break;
-        if (cc === 'KR' || entry.isOnSale) {
-          const id = `${sku}_${cc}_init`;
-          histBatch.set(adminDb.collection('priceHistory').doc(id), {
-            sku,
-            countryCode: cc,
-            price: entry.price,
-            originalPrice: entry.originalPrice ?? entry.price,
-            currency: entry.currency,
-            isOnSale: Boolean(entry.isOnSale),
-            saleLabel: entry.saleLabel ?? null,
-            recordedAt: nowUtc,
-            source: 'initial-snapshot',
-          });
-          count++;
+    // Delete stale SKU docs from older catalog versions (preserves savedItems, trackRequests, FX, priceHistory)
+    const ops: Array<(batch: FirebaseFirestore.WriteBatch) => void> = [];
+    if (!isInitialSeed) {
+      const [existingProdSnap, existingPriceSnap] = await Promise.all([
+        adminDb.collection('catalogProducts').select().get(),
+        adminDb.collection('catalogPrices').select().get(),
+      ]);
+      for (const doc of existingProdSnap.docs) {
+        if (!validSkuSet.has(doc.id)) {
+          ops.push((b) => b.delete(doc.ref));
+        }
+      }
+      for (const doc of existingPriceSnap.docs) {
+        if (!validSkuSet.has(doc.id)) {
+          ops.push((b) => b.delete(doc.ref));
         }
       }
     }
-    if (count > 0) await histBatch.commit();
+
+    for (const product of products) {
+      ops.push((b) => b.set(adminDb.collection('catalogProducts').doc(product.sku), product));
+    }
+    for (const [sku, countryMap] of Object.entries(items)) {
+      ops.push((b) =>
+        b.set(adminDb.collection('catalogPrices').doc(sku), {
+          sku,
+          updatedAt: nowKst,
+          updatedAtUtc: nowUtc,
+          countries: countryMap,
+        })
+      );
+    }
+    ops.push((b) =>
+      b.set(
+        metaRef,
+        {
+          seeded: true,
+          schemaVersion: CATALOG_SCHEMA_VERSION,
+          updatedAt: nowKst,
+          source: isInitialSeed ? 'initial-catalog-seed' : 'verified-url-catalog-migration',
+          productCount: products.length,
+        },
+        { merge: true }
+      )
+    );
+
+    // Commit in chunks <= 400 ops
+    for (let i = 0; i < ops.length; i += 400) {
+      const batch = adminDb.batch();
+      for (const apply of ops.slice(i, i + 400)) {
+        apply(batch);
+      }
+      await batch.commit();
+    }
+
+    // Seed initial history snapshots only on first-time DB initialization to minimize free-tier writes
+    if (isInitialSeed) {
+      const histBatch = adminDb.batch();
+      let count = 0;
+      for (const [sku, countryMap] of Object.entries(items)) {
+        for (const [cc, entry] of Object.entries(countryMap)) {
+          if (count >= 100) break;
+          if (cc === 'KR' || entry.isOnSale) {
+            const id = `${sku}_${cc}_init`;
+            histBatch.set(adminDb.collection('priceHistory').doc(id), {
+              sku,
+              countryCode: cc,
+              price: entry.price,
+              originalPrice: entry.originalPrice ?? entry.price,
+              currency: entry.currency,
+              isOnSale: Boolean(entry.isOnSale),
+              saleLabel: entry.saleLabel ?? null,
+              recordedAt: nowUtc,
+              source: 'initial-snapshot',
+            });
+            count++;
+          }
+        }
+      }
+      if (count > 0) await histBatch.commit();
+    }
+
+    cachedCatalog = null;
   })().catch((err) => {
     seedPromise = null;
     throw err;

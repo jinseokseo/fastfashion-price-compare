@@ -13,10 +13,10 @@ const pageUrl = getAbsoluteUrl('/lookup/', Astro.url);
 
 const examples = [
   { brand: 'cos', sku: '1337707001', label: 'COS 1337707001 (캐시미어)' },
-  { brand: 'arket', sku: '1300864001', label: 'ARKET 1300864001 (캐시미어)' },
-  { brand: 'massimo-dutti', sku: '6405/555', label: 'Massimo 6405/555 (울코트)' },
-  { brand: 'uniqlo', sku: '470065', label: 'UNIQLO 470065 (경량패딩)' },
-  { brand: 'hm', sku: '1204511002', label: 'H&M 1204511002 (오버코트)' },
+  { brand: 'arket', sku: '1354098001', label: 'ARKET 1354098001 (울 코트)' },
+  { brand: 'massimo-dutti', sku: '6405/710', label: 'Massimo 6405/710 (미디 코트)' },
+  { brand: 'uniqlo', sku: '450543', label: 'UNIQLO 450543 (100% 캐시미어)' },
+  { brand: 'hm', sku: '1359421003', label: 'H&M 1359421003 (울 블렌드 코트)' },
 ];
 
 const description =
@@ -77,7 +77,7 @@ const jsonLd = [
           type="text"
           class="control-input"
           style="width: 100%;"
-          placeholder="예: 6405/555, 1337707001, 470065"
+          placeholder="예: 6405/710, 1337707001, 450543"
           required
         />
       </div>
@@ -212,7 +212,7 @@ const jsonLd = [
                   ${Number(cp.diffVsKrKrw) === 0 ? '기준가' : `${Number(cp.diffVsKrKrw) < 0 ? '-' : '+'}${fmtKrw(Math.abs(Number(cp.diffVsKrKrw)))}`}
                 </td>
                 <td>${dutyBadgeHtml(String(cp.dutyStatus), cp.dutyThresholdUsd as number | null, Boolean(cp.unlockedDutyFreeBySale))}</td>
-                <td><a href="${esc(cp.url)}" target="_blank" rel="noopener noreferrer nofollow" class="official-link">${cp.urlType === 'product' ? '제품 ↗' : '검색 ↗'}</a></td>
+                <td><a href="${esc(cp.url)}" target="_blank" rel="noopener noreferrer nofollow" class="official-link">${cp.urlType === 'product' ? '제품 ↗' : String(cp.url || '').includes('google.com/search') ? '구글 ↗' : '검색 ↗'}</a></td>
               </tr>`
             )
             .join('');
@@ -247,15 +247,23 @@ const jsonLd = [
             </div>`;
         } else {
           const cards = (data.searchLinks || [])
-            .map((b: { brandId: string; brandName: string; brandNameKo: string; links: Array<{ code: string; nameKo: string; storeSearchUrl: string; googleSearchUrl: string }> }) => {
+            .map((b: { brandId: string; brandName: string; brandNameKo: string; links: Array<{ code: string; nameKo: string; storeSearchUrl: string; linkKind?: string; googleSearchUrl: string }> }) => {
               const storeRows = b.links
                 .map(
-                  (l) => `
+                  (l) => {
+                    const primaryLabel =
+                      l.linkKind === 'store_search'
+                        ? `${esc(b.brandName)} ${esc(l.code)} 검색 ↗`
+                        : l.linkKind === 'category'
+                          ? `${esc(b.brandName)} ${esc(l.code)} 세일/카테고리 ↗`
+                          : `구글 ${esc(l.code)} 품번 검색 ↗`;
+                    return `
                   <tr>
                     <th scope="row">${esc(l.nameKo)} (${esc(l.code)})</th>
-                    <td><a href="${esc(l.storeSearchUrl)}" target="_blank" rel="noopener noreferrer nofollow" class="official-link">${esc(b.brandName)} ${esc(l.code)} 검색 ↗</a></td>
+                    <td><a href="${esc(l.storeSearchUrl)}" target="_blank" rel="noopener noreferrer nofollow" class="official-link">${primaryLabel}</a></td>
                     <td><a href="${esc(l.googleSearchUrl)}" target="_blank" rel="noopener noreferrer nofollow" class="official-link">구글 정밀 검색 ↗</a></td>
-                  </tr>`
+                  </tr>`;
+                  }
                 )
                 .join('');
               return `
@@ -270,7 +278,7 @@ const jsonLd = [
                       <thead>
                         <tr>
                           <th scope="col">국가</th>
-                          <th scope="col">공식 스토어 품번 검색</th>
+                          <th scope="col">공식 스토어 / 폴백 이동</th>
                           <th scope="col">구글 site: 검색</th>
                         </tr>
                       </thead>

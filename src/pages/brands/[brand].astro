@@ -227,7 +227,11 @@ const jsonLd = [
                   rel="noopener noreferrer nofollow"
                   class="official-link"
                 >
-                  {c.lowestCountry.urlType === 'product' ? '제품 ↗' : '검색 ↗'}
+                  {c.lowestCountry.urlType === 'product'
+                    ? '제품 ↗'
+                    : c.lowestCountry.url.includes('google.com/search')
+                      ? '구글 ↗'
+                      : '검색 ↗'}
                 </a>
               </td>
             </tr>

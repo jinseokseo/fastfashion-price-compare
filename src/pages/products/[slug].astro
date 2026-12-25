@@ -109,7 +109,11 @@ const savePayload = {
             class="btn-primary"
           >
             최저가 {comp.lowestCountry.country.nameKo} ({comp.lowestCountry.country.code}){' '}
-            {comp.lowestCountry.urlType === 'product' ? '제품 바로가기 ↗' : '공홈 품번 검색 ↗'}
+            {comp.lowestCountry.urlType === 'product'
+              ? '제품 바로가기 ↗'
+              : comp.lowestCountry.url.includes('google.com/search')
+                ? '구글 품번 검색 ↗'
+                : '공홈 품번 검색 ↗'}
           </a>
           <input
             id="target-price-input"
@@ -279,11 +283,21 @@ const savePayload = {
                     rel="noopener noreferrer nofollow"
                     class="official-link"
                   >
-                    {cp.urlType === 'product' ? '제품 바로가기 ↗' : '공홈 SKU 검색 ↗'}
+                    {cp.urlType === 'product'
+                      ? '제품 바로가기 ↗'
+                      : cp.url.includes('google.com/search')
+                        ? '구글 품번 검색 ↗'
+                        : '공홈 SKU 검색 ↗'}
                   </a>
-                  {cp.urlType === 'product' && (
+                  {cp.urlType === 'product' ? (
                     <div style="margin-top: 0.2rem;">
-                      <span class="badge badge-url-product">검증된 상세 URL</span>
+                      <span class="badge badge-url-product">공식 상세 URL</span>
+                    </div>
+                  ) : (
+                    <div style="margin-top: 0.2rem;">
+                      <span class="badge badge-neutral">
+                        {cp.inStock ? '상세 URL 미확인' : '해당 국가 미입고/검색'}
+                      </span>
                     </div>
                   )}
                 </td>

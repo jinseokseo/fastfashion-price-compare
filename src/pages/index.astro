@@ -142,7 +142,7 @@ const jsonLd = [
       type="text"
       class="control-input"
       style="flex: 1; min-width: 190px;"
-      placeholder="품번 입력 (예: 1337707001, 6405/555, 470065)"
+      placeholder="품번 입력 (예: 1337707001, 6405/710, 450543)"
     />
     <button type="submit" class="btn-primary">6개국 비교 조회</button>
     <a href={withBase('/sales/')} class="official-link" style="height: 36px;">
@@ -255,7 +255,7 @@ const jsonLd = [
           id="search-input"
           class="control-input"
           type="search"
-          placeholder="상품명·품번·컬러 검색 (예: 코트, 캐시미어, 470065)"
+          placeholder="상품명·품번·컬러 검색 (예: 코트, 캐시미어, 450543)"
           autocomplete="off"
         />
 
@@ -404,7 +404,11 @@ const jsonLd = [
                     rel="noopener noreferrer nofollow"
                     class="official-link"
                   >
-                    {c.lowestCountry.urlType === 'product' ? '제품 ↗' : '검색 ↗'}
+                    {c.lowestCountry.urlType === 'product'
+                      ? '제품 ↗'
+                      : c.lowestCountry.url.includes('google.com/search')
+                        ? '구글 ↗'
+                        : '검색 ↗'}
                   </a>
                 </td>
               </tr>

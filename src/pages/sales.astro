@@ -217,7 +217,11 @@ const jsonLd = [
                     rel="noopener noreferrer nofollow"
                     class="official-link"
                   >
-                    {target.urlType === 'product' ? '제품 ↗' : '검색 ↗'}
+                    {target.urlType === 'product'
+                      ? '제품 ↗'
+                      : target.url.includes('google.com/search')
+                        ? '구글 ↗'
+                        : '검색 ↗'}
                   </a>
                 </td>
               </tr>
