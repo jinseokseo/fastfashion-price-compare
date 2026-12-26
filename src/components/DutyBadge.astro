@@ -1,6 +1,6 @@
 ---
 interface Props {
-  status: 'baseline' | 'duty_free' | 'duty_exceeded';
+  status: 'baseline' | 'duty_free' | 'duty_exceeded' | 'unknown';
   thresholdUsd: number | null;
   unlockedBySale?: boolean;
   compact?: boolean;
@@ -17,6 +17,11 @@ const {
 {
   status === 'baseline' && (
     <span class="badge badge-neutral">국내 구매 기준</span>
+  )
+}
+{
+  status === 'unknown' && (
+    <span class="badge badge-neutral">가격 미확인</span>
   )
 }
 {

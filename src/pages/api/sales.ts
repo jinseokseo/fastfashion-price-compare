@@ -4,8 +4,11 @@ import { getLiveCatalogSnapshot } from '../../lib/server/catalog-service';
 export const GET: APIRoute = async () => {
   const snapshot = await getLiveCatalogSnapshot();
   const sales = snapshot.comparisons
-    .filter((c) => c.hasAnySale)
-    .sort((a, b) => b.lowestCountry.discountPercent - a.lowestCountry.discountPercent);
+    .filter((c) => c.hasVerifiedPrices && c.hasAnySale && c.lowestCountry !== null)
+    .sort(
+      (a, b) =>
+        (b.lowestCountry?.discountPercent ?? -999) - (a.lowestCountry?.discountPercent ?? -999)
+    );
   const dutyFlips = sales.filter((c) => c.unlockedDutyFreeBySale);
 
   return new Response(
@@ -34,10 +37,13 @@ export const GET: APIRoute = async () => {
               urlType: c.bestSaleCountry.urlType,
             }
           : null,
-        lowestCountryCode: c.lowestCountry.country.code,
-        lowestKrwPrice: c.lowestCountry.krwPrice,
-        savingsKrw: c.lowestCountry.savingsKrw,
-        discountPercent: Number(c.lowestCountry.discountPercent.toFixed(1)),
+        lowestCountryCode: c.lowestCountry?.country.code ?? null,
+        lowestKrwPrice: c.lowestCountry?.krwPrice ?? null,
+        savingsKrw: c.lowestCountry?.savingsKrw ?? null,
+        discountPercent:
+          c.lowestCountry?.discountPercent !== null && c.lowestCountry?.discountPercent !== undefined
+            ? Number(c.lowestCountry.discountPercent.toFixed(1))
+            : null,
         unlockedDutyFreeBySale: c.unlockedDutyFreeBySale,
       })),
     }),

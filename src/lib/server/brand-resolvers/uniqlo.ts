@@ -189,7 +189,7 @@ export class UniqloResolver implements BrandResolver {
     try {
       let detResp = await fetchJson<UniqloV5DetailsResponse>(
         `${baseApi}/products/${encodeURIComponent(productId)}/price-groups/${encodeURIComponent(priceGroup)}/details`,
-        8500
+        4500
       );
 
       // Fallback: search by 6-digit code to catch cross-season re-numbered IDs (e.g., 486074 -> E450543-000)
@@ -215,7 +215,7 @@ export class UniqloResolver implements BrandResolver {
       if (!detResp.data || detResp.data.status !== 'ok' || !detResp.data.result) {
         const srResp = await fetchJson<UniqloV5SearchResponse>(
           `${baseApi}/products?q=${encodeURIComponent(parsed.canonicalSku)}&limit=3`,
-          6000
+          4000
         );
         const hit = srResp.data?.result?.items?.[0];
         if (hit?.productId) {
@@ -223,7 +223,7 @@ export class UniqloResolver implements BrandResolver {
           priceGroup = hit.priceGroup || '00';
           detResp = await fetchJson<UniqloV5DetailsResponse>(
             `${baseApi}/products/${encodeURIComponent(productId)}/price-groups/${encodeURIComponent(priceGroup)}/details`,
-            8500
+            4500
           );
         }
       }
@@ -269,11 +269,11 @@ export class UniqloResolver implements BrandResolver {
       const [l2Resp, stockResp] = await Promise.all([
         fetchJson<UniqloV5L2Response>(
           `${baseApi}/products/${encodeURIComponent(productId)}/price-groups/${encodeURIComponent(priceGroup)}`,
-          6000
+          4000
         ).catch(() => ({ httpStatus: 0, data: null })),
         fetchJson<UniqloV5StockResponse>(
           `${baseApi}/products/${encodeURIComponent(productId)}/price-groups/${encodeURIComponent(priceGroup)}/stock`,
-          6000
+          4000
         ).catch(() => ({ httpStatus: 0, data: null })),
       ]);
 

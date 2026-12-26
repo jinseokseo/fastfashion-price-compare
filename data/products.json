@@ -1,6 +1,6 @@
 {
   "updatedAt": "2026-12-25T15:30:00+09:00",
-  "schemaVersion": "4.0.0",
+  "schemaVersion": "5.0.0",
   "categories": [
     {
       "id": "outerwear",
@@ -190,7 +190,8 @@
       "description": "단정한 싱글브레스트 실루엣의 오프 화이트 울 블렌드 미디 코트입니다. (KR·US·GB·DE·ES 실제 상품 페이지 검증 완료)",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "MD-06420759",
@@ -234,7 +235,8 @@
       "description": "더블 울 소재와 셔츠 칼라·플랩 포켓 디테일을 적용한 남성용 오버셔츠입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "MD-05601555",
@@ -255,7 +257,8 @@
       "description": "캐시미어·울 혼방 원사로 편직한 리미티드 에디션 리브드 스웨터입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "MD-05713565",
@@ -276,7 +279,8 @@
       "description": "부드러운 100% 캐시미어 원사의 데일리 이너 니트 탑입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "MD-05028661",
@@ -297,7 +301,8 @@
       "description": "100% 울 멜란지 원단으로 테일러링한 클래식 수트 팬츠입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "MD-02864880",
@@ -318,7 +323,8 @@
       "description": "100% 쿨 울 소재의 드레스·비즈니스 캐주얼 겸용 테일러드 팬츠입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "MD-12430850",
@@ -339,7 +345,8 @@
       "description": "앤틱 소가죽 갑피와 포르투갈 제작 가죽 안감을 적용한 클래식 로퍼입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "MD-06977606",
@@ -360,7 +367,8 @@
       "description": "부드러운 나파 가죽으로 마감한 넉넉한 사이즈의 클래식 숄더백입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "MD-06307859",
@@ -381,7 +389,8 @@
       "description": "보온성과 터치감이 뛰어난 100% 캐시미어 플레인 머플러입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "COS-1337707001",
@@ -402,7 +411,8 @@
       "description": "심리스 편직과 100% 캐시미어 원사로 완성한 COS 대표 크루넥 스웨터입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "COS-1374740002",
@@ -423,7 +433,8 @@
       "description": "부드러운 가죽 소재와 자연스러운 폴드 디자인이 돋보이는 아틀리에 숄더백입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "COS-1367875003",
@@ -444,7 +455,8 @@
       "description": "메리노 울 혼방 트윌 원단과 볼륨 플리츠로 완성한 릴랙스드 와이드 팬츠입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "COS-1356194001",
@@ -465,7 +477,8 @@
       "description": "부드러운 포르투갈산 레더와 웨지 힐 실루엣을 강조한 롱 부츠입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "COS-1357385001",
@@ -486,7 +499,8 @@
       "description": "그레인 레더로 제작된 여행·데일리 겸용 스트럭처 더플백입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "COS-1032425039",
@@ -507,7 +521,8 @@
       "description": "부드러운 촉감과 넉넉한 폭의 유니섹스 100% 캐시미어 머플러입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "COS-1368259003",
@@ -528,7 +543,8 @@
       "description": "나일론-코튼 혼방 소재로 입체적인 퍼널넥 실루엣을 살린 재킷입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "COS-1354277001",
@@ -549,7 +565,8 @@
       "description": "차분한 헤더 톤의 울 원단에 플래킷 디테일을 더한 남성용 셔츠입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "COS-1317965009",
@@ -570,7 +587,8 @@
       "description": "탄탄한 중량감의 코튼 저지로 제작한 스트라이프 오버사이즈 티셔츠입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "COS-1377290001",
@@ -591,7 +609,8 @@
       "description": "부드러운 브러쉬드 퓨어 캐시미어 원사와 박시한 실루엣이 조화로운 가디건입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "ARK-1354098001",
@@ -612,7 +631,8 @@
       "description": "RWS 인증 울 혼방 원단과 클래식 5버튼 프런트로 구성된 남성용 코트입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "ARK-1352974001",
@@ -633,7 +653,8 @@
       "description": "전체 안감과 내부 지퍼 포켓을 갖춘 클래식 숏 왁스 코튼 재킷입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "ARK-1348122003",
@@ -654,7 +675,8 @@
       "description": "코튼 100% 겉감과 비스코스 안감으로 여유로운 실루엣을 살린 데일리 재킷입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "ARK-1300864001",
@@ -675,7 +697,8 @@
       "description": "드롭 숄더와 오버사이즈 핏이 특징인 아르켓 시그니처 캐시미어 니트입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "ARK-1301861004",
@@ -696,7 +719,8 @@
       "description": "가볍고 폭신한 브러쉬드 퓨어 캐시미어 원사의 클래식 가디건입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "ARK-1252141003",
@@ -717,7 +741,8 @@
       "description": "부드러운 코튼 저지로 사계절 레이어링하기 좋은 아르켓 기본 긴팔 티셔츠입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "ARK-1351616002",
@@ -738,7 +763,8 @@
       "description": "깔끔한 스트레이트 드레이프의 브라운 울 블렌드 테일러드 팬츠입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "ARK-1263810020",
@@ -759,7 +785,8 @@
       "description": "커브드 배럴 실루엣과 워시드 버건디 컬러가 매력적인 데님 진입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "ARK-1302013001",
@@ -780,7 +807,8 @@
       "description": "볼드한 러그 아웃솔과 다크 브라운 스웨이드를 매치한 겨울용 부츠입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "ARK-1298760001",
@@ -801,7 +829,8 @@
       "description": "크롬 프리 태닝 스웨이드 소재로 제작한 100×40cm 사이즈의 포인트 스카프입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "UQ-470067",
@@ -822,7 +851,9 @@
       "description": "휴대 파우치와 경량 발수 나일론을 적용한 유니클로 시그니처 다운 재킷입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": true,
+      "priceVerifiedAt": "2026-12-26"
     },
     {
       "sku": "UQ-470068",
@@ -843,7 +874,8 @@
       "description": "입체 3D 컷으로 어깨 활동성을 높인 남성용 후드 경량 다운 파카입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "UQ-450543",
@@ -861,10 +893,12 @@
       "color": "Dark Gray",
       "colorHex": "#4A4C4E",
       "season": "FW",
-      "description": "특수 필링 방지 가공을 더한 손세탁 가능 100% 캐시미어 스웨터입니다. (US $69.90·JP ¥8,990 실확인)",
+      "description": "특수 필링 방지 가공을 더한 손세탁 가능 100% 캐시미어 스웨터입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": true,
+      "priceVerifiedAt": "2026-12-26"
     },
     {
       "sku": "UQ-465734",
@@ -885,7 +919,9 @@
       "description": "가볍고 부드러운 촉감의 여성용 100% 캐시미어 기본 크루넥 니트입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": true,
+      "priceVerifiedAt": "2026-12-26"
     },
     {
       "sku": "UQ-469765",
@@ -906,7 +942,9 @@
       "description": "캐시미어 9% 혼방으로 기존 히트텍 대비 약 1.5배 보온성을 갖춘 이너 톱입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": true,
+      "priceVerifiedAt": "2026-12-26"
     },
     {
       "sku": "UQ-471601",
@@ -927,7 +965,9 @@
       "description": "얇고 매끈한 착용감으로 코트·니트 안에 레이어링하기 좋은 터틀넥 히트텍입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": true,
+      "priceVerifiedAt": "2026-12-26"
     },
     {
       "sku": "UQ-461614",
@@ -948,7 +988,9 @@
       "description": "2방향 스트레치 원단과 깔끔한 원턱 디테일로 인기가 높은 와이드 슬랙스입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": true,
+      "priceVerifiedAt": "2026-12-26"
     },
     {
       "sku": "UQ-426179",
@@ -969,7 +1011,9 @@
       "description": "가볍고 구김이 적은 유니클로 대표 비즈니스 캐주얼 팬츠입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": true,
+      "priceVerifiedAt": "2026-12-26"
     },
     {
       "sku": "UQ-476854",
@@ -990,7 +1034,9 @@
       "description": "실버 버클과 미니멀한 디자인의 이탈리안 가죽 데일리 벨트입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": true,
+      "priceVerifiedAt": "2026-12-26"
     },
     {
       "sku": "UQ-461194",
@@ -1011,7 +1057,8 @@
       "description": "부드러운 캐시미어 원사로 가볍게 착용하는 겨울용 니트 비니입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "HM-1359421003",
@@ -1032,7 +1079,8 @@
       "description": "안감을 생략한 핸드메이드 봉제로 가볍고 드레이프감이 살아 있는 롱 코트입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "HM-1349546002",
@@ -1053,7 +1101,8 @@
       "description": "여유로운 오버사이즈 실루엣과 다크 토프 컬러가 돋보이는 울 코트입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "HM-1359418001",
@@ -1074,7 +1123,8 @@
       "description": "차콜 그레이 톤의 클래식 핸드메이드 울 혼방 코트입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "HM-1308010007",
@@ -1095,7 +1145,8 @@
       "description": "간편하게 걸치기 좋은 남성용 릴랙스핏 후드 아우터입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "HM-1387992002",
@@ -1116,7 +1167,8 @@
       "description": "여유로운 기장감과 버건디 스트라이프 포인트를 더한 오버사이즈 니트입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "HM-1376612003",
@@ -1137,7 +1189,8 @@
       "description": "입체 플리츠 주름과 스쿠바 원단의 탄탄한 핏이 특징인 스웨트셔츠입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "HM-1375548002",
@@ -1158,7 +1211,8 @@
       "description": "레이어링과 단독 착용 모두 활용 가능한 슬림핏 코튼 브이넥 티셔츠입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "HM-1302372001",
@@ -1179,7 +1233,8 @@
       "description": "넉넉한 루즈핏 실루엣의 데일리 베이직 스웨트 팬츠입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "HM-1347456001",
@@ -1200,7 +1255,8 @@
       "description": "부드러운 립 니트 조직과 와이드 레그 실루엣이 돋보이는 여성용 팬츠입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     },
     {
       "sku": "HM-1357547001",
@@ -1221,7 +1277,8 @@
       "description": "모던한 몰 컬러와 스트레이트 테일러링으로 오피스·데일리 겸용 가능한 팬츠입니다.",
       "imageUrl": null,
       "imageSourceType": "none",
-      "imageAttribution": null
+      "imageAttribution": null,
+      "priceVerified": false
     }
   ]
 }

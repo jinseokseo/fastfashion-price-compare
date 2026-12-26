@@ -57,6 +57,7 @@ const jsonLd = [
     <p class="lead">
       사전 등록되지 않은 <strong>어떤 품번이나 공식 상품 URL</strong>이든 브랜드별 규칙으로 자동 파싱해
       <strong>실시간 가격·재고·상세 페이지 링크·환율·면세 한도</strong>를 비교합니다.
+      가격을 찾지 못한 국가는 샘플 가격 없이 비워둡니다(<code>-</code>).
     </p>
   </header>
 
@@ -214,10 +215,10 @@ const jsonLd = [
           return '<span class="badge badge-neutral">미입고/미지원</span>';
         case 'not_found':
           return '<span class="badge badge-neutral">미등록 품번</span>';
-        case 'sample':
-          return '<span class="badge badge-warn">참고용 샘플가</span>';
+        case 'error':
+          return '<span class="badge badge-warn">응답 지연/타임아웃</span>';
         default:
-          return '<span class="badge badge-neutral">조회 불가</span>';
+          return '<span class="badge badge-neutral">가격 미확인</span>';
       }
     }
 
@@ -291,7 +292,12 @@ const jsonLd = [
         if (data.found) {
           const item = data.product;
           const rows = [...item.countryPrices]
-            .sort((a: { krwPrice: number }, b: { krwPrice: number }) => a.krwPrice - b.krwPrice)
+            .sort((a: { krwPrice: number | null }, b: { krwPrice: number | null }) => {
+              if (a.krwPrice === null && b.krwPrice === null) return 0;
+              if (a.krwPrice === null) return 1;
+              if (b.krwPrice === null) return -1;
+              return a.krwPrice - b.krwPrice;
+            })
             .map(
               (cp: Record<string, unknown>) => `
               <tr class="${cp.isLowest ? 'is-lowest' : ''}">
@@ -299,17 +305,18 @@ const jsonLd = [
                   ${esc(cp.nameKo)} (${esc(cp.code)})
                   ${cp.isLowest ? ' <span class="badge badge-save">최저가</span>' : ''}
                   ${cp.inStock === false && cp.urlType === 'product' ? ' <span class="badge badge-neutral">품절</span>' : ''}
-                  <div style="margin-top: 0.2rem;">${statusBadgeHtml(String(cp.priceStatus || 'sample'))}</div>
+                  <div style="margin-top: 0.2rem;">${statusBadgeHtml(String(cp.priceStatus || 'unavailable'))}</div>
+                  ${cp.statusNote ? `<div class="text-muted" style="font-size:0.72rem; font-weight:400; margin-top:0.15rem;">${esc(cp.statusNote)}</div>` : ''}
                 </th>
                 <td class="num">
-                  ${cp.isOnSale && cp.originalLocalFormatted !== cp.localFormatted ? `<span class="price-orig">${esc(cp.originalLocalFormatted)}</span>` : ''}
+                  ${cp.isOnSale && cp.originalLocalFormatted !== cp.localFormatted && cp.localFormatted !== '-' ? `<span class="price-orig">${esc(cp.originalLocalFormatted)}</span>` : ''}
                   ${esc(cp.localFormatted)}
                   ${cp.isOnSale && cp.saleLabel ? `<div style="margin-top:0.15rem;"><span class="badge badge-sale">${esc(cp.saleLabel)}</span></div>` : ''}
                 </td>
-                <td class="num"><strong>${fmtKrw(Number(cp.krwPrice))}</strong></td>
-                <td class="num text-muted">${fmtUsd(Number(cp.usdPrice))}</td>
-                <td class="num ${Number(cp.diffVsKrKrw) < 0 ? 'text-save' : Number(cp.diffVsKrKrw) > 0 ? 'text-high' : 'text-muted'}">
-                  ${Number(cp.diffVsKrKrw) === 0 ? '기준가' : `${Number(cp.diffVsKrKrw) < 0 ? '-' : '+'}${fmtKrw(Math.abs(Number(cp.diffVsKrKrw)))}`}
+                <td class="num"><strong>${cp.krwPrice !== null ? fmtKrw(Number(cp.krwPrice)) : '-'}</strong></td>
+                <td class="num text-muted">${cp.usdPrice !== null ? fmtUsd(Number(cp.usdPrice)) : '-'}</td>
+                <td class="num ${cp.diffVsKrKrw !== null && Number(cp.diffVsKrKrw) < 0 ? 'text-save' : cp.diffVsKrKrw !== null && Number(cp.diffVsKrKrw) > 0 ? 'text-high' : 'text-muted'}">
+                  ${cp.diffVsKrKrw === null ? '-' : Number(cp.diffVsKrKrw) === 0 ? '기준가' : `${Number(cp.diffVsKrKrw) < 0 ? '-' : '+'}${fmtKrw(Math.abs(Number(cp.diffVsKrKrw)))}`}
                 </td>
                 <td>${dutyBadgeHtml(String(cp.dutyStatus), cp.dutyThresholdUsd as number | null, Boolean(cp.unlockedDutyFreeBySale))}</td>
                 <td>${linkBtnHtml(String(cp.url), String(cp.urlType))}</td>
@@ -324,7 +331,14 @@ const jsonLd = [
             ? '등록 품번 일치 · 실시간 API 보강 완료'
             : item.priceVerified
               ? '등록 품번 일치 · 공홈 실확인 기준'
-              : '등록 품번 일치 · 초기 참고가 (공홈 확인 권장)';
+              : '등록 품번 일치 · 가격 미확인 (샘플 가격 제외)';
+
+          const summarySentence =
+            item.lowestKrw !== null && item.lowestCode
+              ? item.krPriceKrw !== null && item.savingsKrw !== null && item.discountPercent !== null
+                ? `확인된 최저가는 <strong>${esc(item.lowestNameKo)}(${esc(item.lowestCode)})</strong> ${esc(item.lowestLocal)} (약 ${fmtKrw(item.lowestKrw)})로 한국 공홈(${fmtKrw(item.krPriceKrw)}) 대비 <strong>${fmtKrw(Math.abs(item.savingsKrw))} (${Math.abs(item.discountPercent)}%) ${item.savingsKrw >= 0 ? '저렴' : '높음'}</strong>합니다.`
+                : `확인된 최저가는 <strong>${esc(item.lowestNameKo)}(${esc(item.lowestCode)})</strong> ${esc(item.lowestLocal)} (약 ${fmtKrw(item.lowestKrw)})이며, 한국 공홈 가격은 확인되지 않았습니다.`
+              : `현재 자동 조회된 국가별 가격이 없습니다. 샘플 가격은 표시하지 않으며, 아래 공식 상품 링크에서 확인하거나 하단 환율 계산기에 직접 입력해 주세요.`;
 
           resultEl.innerHTML = `
             <div class="aeo-summary">
@@ -335,9 +349,7 @@ const jsonLd = [
               <p>
                 <strong>${esc(item.brandNameKo)} ${esc(item.nameKo)}</strong>
                 (품번: <code>${esc(item.lookupCode)}</code>, 컬러: ${esc(item.color)}) —
-                최저가 <strong>${esc(item.lowestNameKo)}(${esc(item.lowestCode)})</strong> ${esc(item.lowestLocal)}
-                (약 ${fmtKrw(item.lowestKrw)})로 한국 공홈(${fmtKrw(item.krPriceKrw)}) 대비
-                <strong>${fmtKrw(item.savingsKrw)} (${item.discountPercent}%) 저렴</strong>합니다.
+                ${summarySentence}
                 <a href="${esc(item.detailUrl)}" style="margin-left: 0.4rem; font-weight: 600;">상세 · 변동 이력 보기 →</a>
               </p>
             </div>

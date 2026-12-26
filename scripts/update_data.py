@@ -124,11 +124,15 @@ def validate_datasets(
             entry = items[sku].get(code)
             if not entry:
                 raise ValueError(f"Missing price entry for SKU {sku} / country {code}")
-            if not isinstance(entry.get("price"), (int, float)) or entry["price"] <= 0:
-                raise ValueError(f"Invalid price for {sku} / {code}: {entry.get('price')}")
-            orig_price = entry.get("originalPrice", entry["price"])
-            if not isinstance(orig_price, (int, float)) or orig_price < entry["price"]:
-                raise ValueError(f"Invalid originalPrice for {sku} / {code}: {orig_price}")
+            price = entry.get("price")
+            if price is not None:
+                if not isinstance(price, (int, float)) or price <= 0:
+                    raise ValueError(f"Invalid price for {sku} / {code}: {price}")
+                orig_price = entry.get("originalPrice", price)
+                if orig_price is not None and (
+                    not isinstance(orig_price, (int, float)) or orig_price < price
+                ):
+                    raise ValueError(f"Invalid originalPrice for {sku} / {code}: {orig_price}")
             if entry.get("currency") not in rates:
                 raise ValueError(f"Unknown currency {entry.get('currency')} for {sku} / {code}")
             if not str(entry.get("url", "")).startswith("https://"):

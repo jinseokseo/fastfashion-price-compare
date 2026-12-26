@@ -9,10 +9,14 @@ const skuMap = Object.fromEntries(
     c.product.sku,
     {
       detailUrl: withBase(`/products/${c.product.slug}/`),
-      lowestCode: c.lowestCountry.country.code,
-      lowestKrw: c.lowestCountry.krwPrice,
+      hasVerifiedPrices: c.hasVerifiedPrices,
+      lowestCode: c.lowestCountry?.country.code ?? null,
+      lowestKrw: c.lowestCountry?.krwPrice ?? null,
       krPriceKrw: c.krPriceKrw,
-      discountPercent: Number(c.lowestCountry.discountPercent.toFixed(1)),
+      discountPercent:
+        c.lowestCountry?.discountPercent !== null && c.lowestCountry?.discountPercent !== undefined
+          ? Number(c.lowestCountry.discountPercent.toFixed(1))
+          : null,
       hasAnySale: c.hasAnySale,
       maxSalePercent: Number(c.maxSalePercent.toFixed(0)),
     },
@@ -168,7 +172,7 @@ const skuMap = Object.fromEntries(
     const adminForm = document.getElementById('admin-price-form') as HTMLFormElement | null;
     const admStatus = document.getElementById('adm-status');
 
-    const skuMap = (window as unknown as { __SKU_MAP__: Record<string, { detailUrl: string; lowestCode: string; lowestKrw: number; krPriceKrw: number; discountPercent: number; hasAnySale: boolean; maxSalePercent: number }> }).__SKU_MAP__ || {};
+    const skuMap = (window as unknown as { __SKU_MAP__: Record<string, { detailUrl: string; hasVerifiedPrices: boolean; lowestCode: string | null; lowestKrw: number | null; krPriceKrw: number | null; discountPercent: number | null; hasAnySale: boolean; maxSalePercent: number }> }).__SKU_MAP__ || {};
     const fmtKrw = (n: number) => `₩${Math.round(n).toLocaleString('ko-KR')}`;
     const esc = (s: unknown) =>
       String(s ?? '')
@@ -202,8 +206,9 @@ const skuMap = Object.fromEntries(
           .map((item: Record<string, unknown>) => {
             const sku = String(item.sku || '');
             const live = skuMap[sku];
+            const hasLivePrice = Boolean(live && live.lowestKrw !== null);
             const target = typeof item.targetKrwPrice === 'number' ? item.targetKrwPrice : null;
-            const reached = Boolean(target && live && live.lowestKrw <= target);
+            const reached = Boolean(target && hasLivePrice && (live.lowestKrw as number) <= target);
             const href = live ? live.detailUrl : `/products/${esc(item.slug)}/`;
             return `
               <tr>
@@ -216,7 +221,7 @@ const skuMap = Object.fromEntries(
                   </div>
                 </th>
                 <td class="num">
-                  ${live ? `<strong>${fmtKrw(live.lowestKrw)}</strong><div class="text-muted" style="font-size:0.74rem;">${live.lowestCode} (${live.discountPercent}% ↓)</div>` : '-'}
+                  ${hasLivePrice ? `<strong>${fmtKrw(live.lowestKrw as number)}</strong><div class="text-muted" style="font-size:0.74rem;">${esc(live.lowestCode || '')}${live.discountPercent !== null ? ` (${live.discountPercent}% ↓)` : ''}</div>` : '<span class="text-muted">미확인</span>'}
                 </td>
                 <td class="num">${target ? fmtKrw(target) : '<span class="text-muted">미설정</span>'}</td>
                 <td>

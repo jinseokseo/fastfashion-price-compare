@@ -76,7 +76,7 @@ function getFallbackFxState(): ExchangeRateState {
   };
 }
 
-const CATALOG_SCHEMA_VERSION = '4.1.0';
+const CATALOG_SCHEMA_VERSION = '5.0.0';
 
 async function ensureDatabaseSeeded(): Promise<void> {
   if (seedPromise) return seedPromise;
@@ -95,12 +95,13 @@ async function ensureDatabaseSeeded(): Promise<void> {
     const items = seedPricesData.items as Record<string, Record<CountryCode, RawPriceEntry>>;
     const validSkuSet = new Set(products.map((p) => p.sku));
 
-    // Delete stale SKU docs from older catalog versions (preserves savedItems, trackRequests, FX, priceHistory)
+    // Delete stale SKU docs from older catalog versions & purge sample initial-snapshot priceHistory
     const ops: Array<(batch: FirebaseFirestore.WriteBatch) => void> = [];
     if (!isInitialSeed) {
-      const [existingProdSnap, existingPriceSnap] = await Promise.all([
+      const [existingProdSnap, existingPriceSnap, sampleHistSnap] = await Promise.all([
         adminDb.collection('catalogProducts').select().get(),
         adminDb.collection('catalogPrices').select().get(),
+        adminDb.collection('priceHistory').where('source', '==', 'initial-snapshot').get(),
       ]);
       for (const doc of existingProdSnap.docs) {
         if (!validSkuSet.has(doc.id)) {
@@ -111,6 +112,9 @@ async function ensureDatabaseSeeded(): Promise<void> {
         if (!validSkuSet.has(doc.id)) {
           ops.push((b) => b.delete(doc.ref));
         }
+      }
+      for (const doc of sampleHistSnap.docs) {
+        ops.push((b) => b.delete(doc.ref));
       }
     }
 
@@ -134,7 +138,7 @@ async function ensureDatabaseSeeded(): Promise<void> {
           seeded: true,
           schemaVersion: CATALOG_SCHEMA_VERSION,
           updatedAt: nowKst,
-          source: isInitialSeed ? 'initial-catalog-seed' : 'verified-url-catalog-migration',
+          source: 'verified-only-no-samples',
           productCount: products.length,
         },
         { merge: true }
@@ -148,33 +152,6 @@ async function ensureDatabaseSeeded(): Promise<void> {
         apply(batch);
       }
       await batch.commit();
-    }
-
-    // Seed initial history snapshots only on first-time DB initialization to minimize free-tier writes
-    if (isInitialSeed) {
-      const histBatch = adminDb.batch();
-      let count = 0;
-      for (const [sku, countryMap] of Object.entries(items)) {
-        for (const [cc, entry] of Object.entries(countryMap)) {
-          if (count >= 100) break;
-          if (cc === 'KR' || entry.isOnSale) {
-            const id = `${sku}_${cc}_init`;
-            histBatch.set(adminDb.collection('priceHistory').doc(id), {
-              sku,
-              countryCode: cc,
-              price: entry.price,
-              originalPrice: entry.originalPrice ?? entry.price,
-              currency: entry.currency,
-              isOnSale: Boolean(entry.isOnSale),
-              saleLabel: entry.saleLabel ?? null,
-              recordedAt: nowUtc,
-              source: 'initial-snapshot',
-            });
-            count++;
-          }
-        }
-      }
-      if (count > 0) await histBatch.commit();
     }
 
     cachedCatalog = null;
@@ -326,6 +303,32 @@ export async function getLiveCatalogSnapshot(): Promise<LiveSnapshot> {
     }
   }
 
+  // Merge any cached live API hits (zero external network blocking on catalog/list pages)
+  const liveCacheByKey = new Map<string, { countries: Record<string, { status: string; price: number | null; originalPrice: number | null; isOnSale: boolean; saleLabel: string | null; inStock: boolean | null; vatIncluded: boolean; productUrl: string; searchUrl: string; urlType: 'product' | 'search'; checkedAt: string; note?: string }>; fetchedAt: string; fetchedAtMs: number; liveCountries: number }>();
+  if (hasLiveSeededDb) {
+    try {
+      const liveSnap = await adminDb.collection('livePriceCache').get();
+      for (const doc of liveSnap.docs) {
+        const d = doc.data() as {
+          liveCountries?: number;
+          fetchedAt?: string;
+          fetchedAtMs?: number;
+          countries?: Record<string, { status: string; price: number | null; originalPrice: number | null; isOnSale: boolean; saleLabel: string | null; inStock: boolean | null; vatIncluded: boolean; productUrl: string; searchUrl: string; urlType: 'product' | 'search'; checkedAt: string; note?: string }>;
+        };
+        if (d.liveCountries && d.liveCountries > 0 && d.countries && d.fetchedAt) {
+          liveCacheByKey.set(doc.id, {
+            countries: d.countries,
+            fetchedAt: d.fetchedAt,
+            fetchedAtMs: d.fetchedAtMs || 0,
+            liveCountries: d.liveCountries,
+          });
+        }
+      }
+    } catch (err) {
+      console.warn('livePriceCache snapshot read skipped:', err);
+    }
+  }
+
   const brandMap = new Map<string, Brand>(brands.map((b) => [b.id, b]));
   const comparisons: ProductComparison[] = [];
 
@@ -333,21 +336,70 @@ export async function getLiveCatalogSnapshot(): Promise<LiveSnapshot> {
     const brand = brandMap.get(product.brandId);
     const skuEntries = pricesBySku[product.sku];
     if (!brand || !skuEntries) continue;
+
+    let mergedEntries: Record<CountryCode, RawPriceEntry> = skuEntries;
+    let effectiveUpdatedIso = fx.isLive ? fx.updatedAt : catalogUpdatedAt;
+    let effectiveProduct: Product = product;
+
+    const resolver = BRAND_RESOLVERS[product.brandId as BrandId];
+    if (resolver?.capability.supportsServerLive) {
+      const parsed = resolver.parseInput(product.lookupCode);
+      const cachedLive = parsed ? liveCacheByKey.get(`${product.brandId}__${parsed.canonicalSku}`) : undefined;
+      if (cachedLive) {
+        const nextEntries = { ...skuEntries };
+        let usedAny = false;
+        for (const c of countries) {
+          const live = cachedLive.countries[c.code];
+          if (live && live.status === 'live' && typeof live.price === 'number' && live.price > 0) {
+            nextEntries[c.code] = {
+              price: live.price,
+              originalPrice: live.originalPrice ?? live.price,
+              isOnSale: live.isOnSale,
+              saleLabel: live.saleLabel,
+              currency: c.currency,
+              url: live.productUrl,
+              searchUrl: live.searchUrl,
+              urlType: live.urlType,
+              inStock: live.inStock,
+              vatIncluded: live.vatIncluded,
+              checkedAt: live.checkedAt,
+              verified: true,
+              priceSource: 'live_api',
+            };
+            usedAny = true;
+          }
+        }
+        if (usedAny) {
+          mergedEntries = nextEntries;
+          effectiveUpdatedIso = cachedLive.fetchedAt;
+          effectiveProduct = {
+            ...product,
+            priceVerified: true,
+            priceVerifiedAt: cachedLive.fetchedAt.slice(0, 10),
+          };
+        }
+      }
+    }
+
     comparisons.push(
       computeComparison(
-        product,
+        effectiveProduct,
         brand,
-        skuEntries,
+        mergedEntries,
         countries,
         fx,
-        fx.isLive ? fx.updatedAt : catalogUpdatedAt
+        effectiveUpdatedIso
       )
     );
   }
 
   comparisons.sort((a, b) => {
+    if (a.hasVerifiedPrices !== b.hasVerifiedPrices) return a.hasVerifiedPrices ? -1 : 1;
     if (a.hasAnySale !== b.hasAnySale) return a.hasAnySale ? -1 : 1;
-    return b.lowestCountry.discountPercent - a.lowestCountry.discountPercent;
+    const da = a.lowestCountry?.discountPercent ?? -999;
+    const db = b.lowestCountry?.discountPercent ?? -999;
+    if (db !== da) return db - da;
+    return `${a.brand.id}:${a.product.lookupCode}`.localeCompare(`${b.brand.id}:${b.product.lookupCode}`);
   });
 
   return {
@@ -373,6 +425,7 @@ export async function getProductHistory(sku: string): Promise<PriceHistoryRecord
       .get();
     return snap.docs
       .map((d) => ({ id: d.id, ...(d.data() as Omit<PriceHistoryRecord, 'id'>) }))
+      .filter((r) => r.source !== 'initial-snapshot')
       .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt));
   } catch (err) {
     console.warn('Failed to load price history:', err);
@@ -428,6 +481,8 @@ export async function updateSkuPrice(input: UpdateSkuPriceInput): Promise<void> 
     urlType: input.urlType ?? current.urlType,
     inStock: typeof input.inStock === 'boolean' ? input.inStock : current.inStock,
     checkedAt: nowUtc,
+    verified: true,
+    priceSource: 'manual_verified',
   };
 
   data.countries[input.countryCode] = updatedEntry;
@@ -459,9 +514,15 @@ export async function updateSkuPrice(input: UpdateSkuPriceInput): Promise<void> 
     { merge: true }
   );
 
-  // Also clear brand-level live cache so manual overrides are immediately visible
-  const prodSnap = await adminDb.collection('catalogProducts').doc(input.sku).get();
+  // Mark product verified and clear brand-level live cache so manual overrides show immediately
+  const prodRef = adminDb.collection('catalogProducts').doc(input.sku);
+  const prodSnap = await prodRef.get();
   if (prodSnap.exists) {
+    batch.set(
+      prodRef,
+      { priceVerified: true, priceVerifiedAt: nowKst.slice(0, 10) },
+      { merge: true }
+    );
     const prodData = prodSnap.data() as Partial<Product>;
     const brandId = prodData.brandId as BrandId | undefined;
     const resolver = brandId ? BRAND_RESOLVERS[brandId] : undefined;
@@ -484,14 +545,18 @@ export async function enrichComparisonWithLive(
 ): Promise<ProductComparison> {
   const brandId = comp.brand.id as BrandId;
   const resolver = BRAND_RESOLVERS[brandId];
-  const fallbackStatus = comp.product.priceVerified ? 'manual' : 'sample';
 
   if (!resolver?.capability.supportsServerLive) {
     return {
       ...comp,
       countryPrices: comp.countryPrices.map((cp) => ({
         ...cp,
-        priceStatus: fallbackStatus,
+        priceStatus:
+          cp.localPrice !== null
+            ? cp.priceSource === 'live_api'
+              ? 'live'
+              : 'manual'
+            : 'upstream_blocked',
       })),
     };
   }
@@ -500,20 +565,17 @@ export async function enrichComparisonWithLive(
     forceRefresh: options.forceRefresh,
   });
 
-  if (!liveResult || liveResult.liveCountries === 0) {
+  if (!liveResult) {
     return {
       ...comp,
-      countryPrices: comp.countryPrices.map((cp) => {
-        const live = liveResult?.countries[cp.country.code];
-        return {
-          ...cp,
-          priceStatus: fallbackStatus,
-          statusNote: live?.note,
-        };
-      }),
+      countryPrices: comp.countryPrices.map((cp) => ({
+        ...cp,
+        priceStatus: cp.localPrice !== null ? (cp.priceSource === 'live_api' ? 'cached' : 'manual') : 'unavailable',
+      })),
     };
   }
 
+  // Merge strictly real prices: live API > previously verified stored price > null (never sample prices)
   const rawEntries = {} as Record<CountryCode, RawPriceEntry>;
   for (const cp of comp.countryPrices) {
     const live = liveResult.countries[cp.country.code];
@@ -527,11 +589,13 @@ export async function enrichComparisonWithLive(
         url: live.productUrl,
         searchUrl: live.searchUrl,
         urlType: live.urlType,
-        inStock: live.inStock !== false,
+        inStock: live.inStock,
         vatIncluded: live.vatIncluded,
         checkedAt: live.checkedAt,
+        verified: true,
+        priceSource: 'live_api',
       };
-    } else {
+    } else if (cp.verified && cp.localPrice !== null) {
       rawEntries[cp.country.code] = {
         price: cp.localPrice,
         originalPrice: cp.originalLocalPrice,
@@ -544,14 +608,33 @@ export async function enrichComparisonWithLive(
         inStock: cp.inStock,
         vatIncluded: cp.vatIncluded,
         checkedAt: cp.checkedAt,
+        verified: true,
+        priceSource: cp.priceSource ?? 'manual_verified',
+      };
+    } else {
+      rawEntries[cp.country.code] = {
+        price: null,
+        originalPrice: null,
+        isOnSale: false,
+        saleLabel: null,
+        currency: cp.currency,
+        url: live?.productUrl || cp.url,
+        searchUrl: live?.searchUrl || cp.searchUrl,
+        urlType: live?.urlType || cp.urlType,
+        inStock: live?.inStock ?? null,
+        vatIncluded: cp.vatIncluded,
+        checkedAt: live?.checkedAt ?? null,
+        verified: false,
+        priceSource: null,
       };
     }
   }
 
+  const hasAnyVerified = Object.values(rawEntries).some((e) => e.price !== null);
   const nextProduct: Product = {
     ...comp.product,
-    priceVerified: true,
-    priceVerifiedAt: liveResult.fetchedAt.slice(0, 10),
+    priceVerified: hasAnyVerified,
+    priceVerifiedAt: hasAnyVerified ? liveResult.fetchedAt.slice(0, 10) : undefined,
   };
 
   const recomputed = computeComparison(
@@ -563,51 +646,42 @@ export async function enrichComparisonWithLive(
     liveResult.fetchedAt
   );
 
-  // Preserve promo flags (e.g. UNIQLO Limited-Time Offer when base === promo) and attach per-country status
   const enrichedPrices = recomputed.countryPrices.map((cp) => {
     const live = liveResult.countries[cp.country.code];
     const isLive = Boolean(live && live.status === 'live' && live.price !== null);
-    const keepFlagSale = Boolean(isLive && live?.isOnSale && live?.saleLabel && !cp.isOnSale);
+    const keepStoredVerified = !isLive && cp.localPrice !== null && cp.verified;
     const priceStatus = isLive
       ? liveResult.cacheHit
         ? 'cached'
         : 'live'
-      : fallbackStatus === 'manual'
-        ? 'manual'
-        : live?.status === 'requires_auth'
-          ? 'requires_auth'
-          : 'sample';
-    const statusNote =
-      !isLive && live?.note
-        ? fallbackStatus === 'sample'
-          ? `${live.note} (표시 가격은 참고용 샘플가)`
-          : live.note
-        : live?.note;
+      : keepStoredVerified
+        ? cp.priceSource === 'live_api'
+          ? 'cached'
+          : 'manual'
+        : live?.status || 'unavailable';
 
     return {
       ...cp,
-      isOnSale: keepFlagSale ? true : cp.isOnSale,
-      saleLabel: keepFlagSale ? live?.saleLabel || 'SALE' : cp.saleLabel,
       priceStatus,
-      statusNote,
+      statusNote: isLive
+        ? live?.note
+        : keepStoredVerified
+          ? live?.note
+            ? `${live.note} (직전 확인 실가 유지)`
+            : '직전 확인 실가'
+          : live?.note,
     };
   });
 
   const lowestCountry =
     enrichedPrices.find((c) => c.isLowest && !c.country.isBaseline) ??
     enrichedPrices.find((c) => c.isLowest) ??
-    recomputed.lowestCountry;
-  const saleEntries = enrichedPrices
-    .filter((c) => c.isOnSale)
-    .sort((a, b) => b.salePercent - a.salePercent || a.krwPrice - b.krwPrice);
+    null;
 
   return {
     ...recomputed,
     countryPrices: enrichedPrices,
     lowestCountry,
-    hasAnySale: saleEntries.length > 0,
-    bestSaleCountry: saleEntries[0] ?? null,
-    maxSalePercent: saleEntries[0]?.salePercent ?? 0,
   };
 }
 

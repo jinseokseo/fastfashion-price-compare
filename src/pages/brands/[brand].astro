@@ -24,23 +24,30 @@ if (!brand) {
 
 const brandDisplay = formatBrandLabel(brand);
 const comparisons = snapshot.comparisons.filter((c) => c.brand.id === brand.id);
-const saleCount = comparisons.filter((c) => c.hasAnySale).length;
+const verifiedComparisons = comparisons.filter(
+  (c) => c.hasVerifiedPrices && c.lowestCountry !== null
+);
+const saleCount = verifiedComparisons.filter((c) => c.hasAnySale).length;
 const updatedDateKo = formatKstDate(snapshot.catalogUpdatedAt);
 
 const countryWins = new Map<string, number>();
-for (const c of comparisons) {
+for (const c of verifiedComparisons) {
+  if (!c.lowestCountry) continue;
   const key = `${c.lowestCountry.country.nameKo}(${c.lowestCountry.country.code})`;
   countryWins.set(key, (countryWins.get(key) || 0) + 1);
 }
-const topMarket = [...countryWins.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '한국(KR)';
+const topMarket = [...countryWins.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+const discountPool = verifiedComparisons
+  .map((c) => c.lowestCountry?.discountPercent)
+  .filter((v): v is number => typeof v === 'number');
 const avgDiscount =
-  comparisons.length > 0
-    ? comparisons.reduce((sum, c) => sum + c.lowestCountry.discountPercent, 0) / comparisons.length
-    : 0;
+  discountPool.length > 0
+    ? discountPool.reduce((sum, v) => sum + v, 0) / discountPool.length
+    : null;
 
 const canonicalPath = `/brands/${brand.id}/`;
 const pageUrl = getAbsoluteUrl(canonicalPath, Astro.url);
-const description = `${brandDisplay} 7개 카테고리 ${comparisons.length}개 SKU의 국가별 직구 가격·세일(현재 ${saleCount}건 진행)·면세 한도를 실시간 환율로 비교합니다.`;
+const description = `${brandDisplay} ${comparisons.length}개 SKU의 공식 상세 링크와 실제 확인된 가격(${verifiedComparisons.length}건, 샘플 가격 미사용)을 비교합니다.`;
 
 const jsonLd = [
   buildBreadcrumbJsonLd([
@@ -86,7 +93,7 @@ const jsonLd = [
 
   <header class="page-header">
     <p class="eyebrow">
-      {brand.group} · Origin: {brand.originCountry} · {comparisons.length} SKUs · SALE {saleCount}
+      {brand.group} · Origin: {brand.originCountry} · 실가 확인 {verifiedComparisons.length}/{comparisons.length}
     </p>
     <h1>{brandDisplay} 직구 가격 비교</h1>
     <p class="lead">{brand.summary}</p>
@@ -94,16 +101,29 @@ const jsonLd = [
 
   <section class="aeo-summary" aria-label="브랜드 가격 요약">
     <span class="aeo-summary-label">AI Summary · {updatedDateKo} 기준</span>
-    <p>
-      {updatedDateKo} 기준 추적 중인 <strong>{brandDisplay}</strong> {comparisons.length}개 SKU 중{' '}
-      <strong>{saleCount}개 품목이 해외 공홈에서 세일 중</strong>입니다. 가장 빈번한 최저가 국가는{' '}
-      <strong>{topMarket}</strong>이며 한국 공홈 대비 평균 최대 할인율은{' '}
-      <strong>{avgDiscount.toFixed(1)}%</strong>입니다. 찾는 품번이 없다면{' '}
-      <a href={withBase(`/lookup/?brand=${brand.id}`)} style="font-weight: 600;">
-        {brand.name} 품번 비교기
-      </a>
-      에서 6개국 검색 링크와 추적 요청을 바로 이용할 수 있습니다.
-    </p>
+    {verifiedComparisons.length > 0 ? (
+      <p>
+        {updatedDateKo} 기준 <strong>{brandDisplay}</strong> {comparisons.length}개 SKU 중{' '}
+        <strong>{verifiedComparisons.length}개 품목의 실가가 확인</strong>되었고{' '}
+        <strong>{saleCount}개 품목이 세일 중</strong>입니다.
+        {topMarket ? ` 가장 빈번한 확인 최저가 국가는 ${topMarket}` : ''}
+        {avgDiscount !== null ? `이며 한국 공홈 대비 평균 차이는 ${avgDiscount.toFixed(1)}%` : ''}
+        {topMarket || avgDiscount !== null ? '입니다. ' : ' '}
+        미확인 가격은 샘플 수치 없이 비워둡니다.{' '}
+        <a href={withBase(`/lookup/?brand=${brand.id}`)} style="font-weight: 600;">
+          {brand.name} 품번 비교기 →
+        </a>
+      </p>
+    ) : (
+      <p>
+        {updatedDateKo} 기준 <strong>{brandDisplay}</strong> 공홈에서 자동 확인된 실가가 없습니다.
+        샘플 가격을 표시하지 않으며, 아래 공식 상품 링크로 이동하거나{' '}
+        <a href={withBase(`/lookup/?brand=${brand.id}`)} style="font-weight: 600;">
+          {brand.name} 품번 비교기
+        </a>
+        에서 임의 품번 URL 생성 및 직접 환율 계산을 이용할 수 있습니다.
+      </p>
+    )}
   </section>
 
   <BrandNav brands={snapshot.brands} activeBrand={brand.id} />
@@ -130,7 +150,7 @@ const jsonLd = [
 
   <div class="table-wrap">
     <table class="price-table">
-      <caption>{brandDisplay} 카테고리별 SKU 최저가 요약표 (세일 우선, {updatedDateKo})</caption>
+      <caption>{brandDisplay} 카테고리별 SKU 목록 (실가 확인 우선, {updatedDateKo})</caption>
       <thead>
         <tr>
           <th scope="col">상품명 / 품번</th>
@@ -145,97 +165,145 @@ const jsonLd = [
       </thead>
       <tbody id="brand-tbody">
         {
-          comparisons.map((c) => (
-            <tr data-cat={c.product.category} data-sale={c.hasAnySale ? '1' : '0'}>
-              <th scope="row">
-                <div class="product-cell-flex">
-                  <ProductThumb
-                    brandName={c.brand.name}
-                    categoryKo={c.product.categoryKo}
-                    color={c.product.color}
-                    colorHex={c.product.colorHex}
-                    imageUrl={c.product.imageUrl}
-                    imageSourceType={c.product.imageSourceType}
-                    size="sm"
-                  />
-                  <div>
-                    <a href={withBase(`/products/${c.product.slug}/`)} class="product-title-link">
-                      {c.product.nameKo}
-                    </a>
-                    <div class="product-sub">
-                      <span class="sku-code">{c.product.lookupCode}</span>
-                      {c.hasAnySale && (
-                        <span class="badge badge-sale">SALE -{c.maxSalePercent.toFixed(0)}%</span>
-                      )}
+          comparisons.map((c) => {
+            const low = c.lowestCountry;
+            const fallbackUrl =
+              low?.url ??
+              c.countryPrices.find((p) => p.urlType === 'product')?.url ??
+              c.countryPrices[0]?.url ??
+              brand.officialUrl;
+            const fallbackType =
+              low?.urlType ??
+              c.countryPrices.find((p) => p.urlType === 'product')?.urlType ??
+              'search';
+            return (
+              <tr data-cat={c.product.category} data-sale={c.hasAnySale ? '1' : '0'}>
+                <th scope="row">
+                  <div class="product-cell-flex">
+                    <ProductThumb
+                      brandName={c.brand.name}
+                      categoryKo={c.product.categoryKo}
+                      color={c.product.color}
+                      colorHex={c.product.colorHex}
+                      imageUrl={c.product.imageUrl}
+                      imageSourceType={c.product.imageSourceType}
+                      size="sm"
+                    />
+                    <div>
+                      <a href={withBase(`/products/${c.product.slug}/`)} class="product-title-link">
+                        {c.product.nameKo}
+                      </a>
+                      <div class="product-sub">
+                        <span class="sku-code">{c.product.lookupCode}</span>
+                        {c.hasAnySale && (
+                          <span class="badge badge-sale">
+                            {c.maxSalePercent > 0 ? `SALE -${c.maxSalePercent.toFixed(0)}%` : 'SALE'}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
-              </th>
-              <td>
-                <div style="font-size: 0.82rem; font-weight: 500;">{c.product.categoryKo}</div>
-                <div class="product-sub">
-                  <span class="color-chip">
-                    <span
-                      class="color-chip-dot"
-                      style={`background-color: ${c.product.colorHex};`}
-                    />
-                    {c.product.color}
-                  </span>
-                </div>
-              </td>
-              <td class="num">
-                {c.krIsOnSale && <span class="price-orig">{formatKrw(c.krOriginalPriceKrw)}</span>}
-                <span>{formatKrw(c.krPriceKrw)}</span>
-              </td>
-              <td>
-                <strong>{c.lowestCountry.country.nameKo}</strong>{' '}
-                <span class="text-muted">({c.lowestCountry.country.code})</span>
-              </td>
-              <td class="num">
-                <div>{formatKrw(c.lowestCountry.krwPrice)}</div>
-                {c.lowestCountry.isOnSale && (
-                  <span class="price-orig">{c.lowestCountry.originalLocalFormatted}</span>
-                )}
-                <div class="text-muted" style="font-size: 0.75rem;">
-                  {c.lowestCountry.localFormatted}
-                </div>
-              </td>
-              <td class="num">
-                <div class="text-save">-{formatKrw(c.lowestCountry.savingsKrw)}</div>
-                <div class="text-save" style="font-size: 0.75rem;">
-                  {c.lowestCountry.discountPercent.toFixed(1)}% ↓
-                </div>
-              </td>
-              <td>
-                <DutyBadge
-                  status={c.lowestCountry.dutyStatus}
-                  thresholdUsd={c.lowestCountry.dutyThresholdUsd}
-                  unlockedBySale={c.lowestCountry.unlockedDutyFreeBySale}
-                  compact={true}
-                />
-                <div
-                  class="text-muted"
-                  style="font-size: 0.75rem; margin-top: 0.15rem; font-family: var(--font-mono);"
-                >
-                  약 {formatUsd(c.lowestCountry.usdPrice)}
-                </div>
-              </td>
-              <td>
-                <a
-                  href={c.lowestCountry.url}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  class="official-link"
-                >
-                  {c.lowestCountry.urlType === 'product'
-                    ? '제품 ↗'
-                    : c.lowestCountry.url.includes('google.com/search')
-                      ? '구글 ↗'
-                      : '검색 ↗'}
-                </a>
-              </td>
-            </tr>
-          ))
+                </th>
+                <td>
+                  <div style="font-size: 0.82rem; font-weight: 500;">{c.product.categoryKo}</div>
+                  <div class="product-sub">
+                    <span class="color-chip">
+                      <span
+                        class="color-chip-dot"
+                        style={`background-color: ${c.product.colorHex};`}
+                      />
+                      {c.product.color}
+                    </span>
+                  </div>
+                </td>
+                <td class="num">
+                  {c.krPriceKrw !== null ? (
+                    <>
+                      {c.krIsOnSale && c.krOriginalPriceKrw !== null && c.krOriginalPriceKrw > c.krPriceKrw && (
+                        <span class="price-orig">{formatKrw(c.krOriginalPriceKrw)}</span>
+                      )}
+                      <span>{formatKrw(c.krPriceKrw)}</span>
+                    </>
+                  ) : (
+                    <span class="text-muted">-</span>
+                  )}
+                </td>
+                <td>
+                  {low ? (
+                    <>
+                      <strong>{low.country.nameKo}</strong>{' '}
+                      <span class="text-muted">({low.country.code})</span>
+                      {low.inStock === false && (
+                        <span class="badge badge-neutral" style="margin-left: 0.25rem;">품절</span>
+                      )}
+                    </>
+                  ) : (
+                    <span class="text-muted">미확인</span>
+                  )}
+                </td>
+                <td class="num">
+                  {low && low.krwPrice !== null ? (
+                    <>
+                      <div>{formatKrw(low.krwPrice)}</div>
+                      {low.isOnSale && low.originalLocalPrice !== null && low.localPrice !== null && low.originalLocalPrice > low.localPrice && (
+                        <span class="price-orig">{low.originalLocalFormatted}</span>
+                      )}
+                      <div class="text-muted" style="font-size: 0.75rem;">
+                        {low.localFormatted}
+                      </div>
+                    </>
+                  ) : (
+                    <span class="text-muted">-</span>
+                  )}
+                </td>
+                <td class="num">
+                  {low && low.savingsKrw !== null && low.discountPercent !== null ? (
+                    <>
+                      <div class={low.savingsKrw >= 0 ? 'text-save' : 'text-high'}>
+                        {low.savingsKrw >= 0 ? '-' : '+'}
+                        {formatKrw(Math.abs(low.savingsKrw))}
+                      </div>
+                      <div class={low.savingsKrw >= 0 ? 'text-save' : 'text-high'} style="font-size: 0.75rem;">
+                        {Math.abs(low.discountPercent).toFixed(1)}% {low.savingsKrw >= 0 ? '↓' : '↑'}
+                      </div>
+                    </>
+                  ) : (
+                    <span class="text-muted">-</span>
+                  )}
+                </td>
+                <td>
+                  <DutyBadge
+                    status={low?.dutyStatus ?? 'unknown'}
+                    thresholdUsd={low?.dutyThresholdUsd ?? null}
+                    unlockedBySale={low?.unlockedDutyFreeBySale ?? false}
+                    compact={true}
+                  />
+                  {low?.usdPrice !== null && low?.usdPrice !== undefined && (
+                    <div
+                      class="text-muted"
+                      style="font-size: 0.75rem; margin-top: 0.15rem; font-family: var(--font-mono);"
+                    >
+                      약 {formatUsd(low.usdPrice)}
+                    </div>
+                  )}
+                </td>
+                <td>
+                  <a
+                    href={fallbackUrl}
+                    target="_blank"
+                    rel="noopener noreferrer nofollow"
+                    class="official-link"
+                  >
+                    {fallbackType === 'product'
+                      ? '제품 ↗'
+                      : fallbackUrl.includes('google.com/search')
+                        ? '구글 ↗'
+                        : '검색 ↗'}
+                  </a>
+                </td>
+              </tr>
+            );
+          })
         }
       </tbody>
     </table>
