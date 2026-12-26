@@ -120,7 +120,9 @@ const jsonLd = [
         으로, 최저가 국가인 <strong>{topDeal.lowestCountry.country.nameKo}</strong>(
         {topDeal.lowestCountry.localFormatted}, 약 {formatKrw(topDeal.lowestCountry.krwPrice)})
         {topDeal.krPriceKrw !== null && topDeal.lowestCountry.savingsKrw !== null && topDeal.lowestCountry.discountPercent !== null
-          ? `에서 한국 공홈(${formatKrw(topDeal.krPriceKrw)}) 대비 약 ${formatKrw(topDeal.lowestCountry.savingsKrw)} (${topDeal.lowestCountry.discountPercent.toFixed(1)}%) 저렴합니다.`
+          ? topDeal.lowestCountry.savingsKrw >= 0
+            ? `에서 한국 공홈(${formatKrw(topDeal.krPriceKrw)}) 대비 약 ${formatKrw(topDeal.lowestCountry.savingsKrw)} (${topDeal.lowestCountry.discountPercent.toFixed(1)}%) 저렴합니다.`
+            : `이며, 한국 공홈(${formatKrw(topDeal.krPriceKrw)}${topDeal.krIsOnSale ? '·세일' : ''}) 대비 약 ${formatKrw(Math.abs(topDeal.lowestCountry.savingsKrw))} (${Math.abs(topDeal.lowestCountry.discountPercent).toFixed(1)}%) 높습니다.`
           : ' 입니다.'}{' '}
         확인되지 않은 가격은 샘플 수치 없이 비워둡니다.
       </p>

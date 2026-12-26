@@ -92,7 +92,9 @@ const jsonLd = [
         이며, {topSale.lowestCountry.country.nameKo} 확인가(
         {topSale.lowestCountry.localFormatted}, 약 {formatKrw(topSale.lowestCountry.krwPrice)})
         {topSale.lowestCountry.savingsKrw !== null && topSale.lowestCountry.discountPercent !== null
-          ? ` 기준 한국 공홈 대비 ${formatKrw(topSale.lowestCountry.savingsKrw)} (${topSale.lowestCountry.discountPercent.toFixed(1)}%) 차이입니다.`
+          ? topSale.lowestCountry.savingsKrw >= 0
+            ? ` 기준 한국 공홈 대비 ${formatKrw(topSale.lowestCountry.savingsKrw)} (${topSale.lowestCountry.discountPercent.toFixed(1)}%) 저렴합니다.`
+            : ` 기준 한국 공홈 대비 ${formatKrw(Math.abs(topSale.lowestCountry.savingsKrw))} (${Math.abs(topSale.lowestCountry.discountPercent).toFixed(1)}%) 높습니다.`
           : ' 입니다.'}
       </p>
     </section>
